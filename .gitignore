@@ -1,0 +1,26 @@
+# Secrets — never commit real credentials
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Docker-mounted debug/scratch volume (see docker-compose.yml -> api.volumes)
+debug/
+
+# Local scratch / one-off test scripts and their output (not part of the app)
+*.bat
+*-result.txt
+*-log.txt
+test-log*.txt
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local SQLite fallback (docker-compose uses Postgres; config.py's default is a local fallback only)
+*.db

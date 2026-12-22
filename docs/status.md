@@ -1,0 +1,118 @@
+# Current status
+
+Last updated: 2026-12-13. Read this file first when resuming work — it's the fast, current
+picture; `docs/features.md` and `docs/architecture.md` are the stable reference, this file is the
+changing one.
+
+## Build status: all planned stages are built
+
+Stages 0–5 are fully built, tested, and live-verified against real Amazon data:
+
+- **Stage 0** — Data engine (autocomplete/search/product/history, cache, 5 marketplaces)
+- **Stage 1** — Keyword Research
+- **Stage 2** — Competitor Analyzer, Category Finder
+- **Stage 3** — Niche Finder, Book Planner
+- **Stage 4** — Pricing Calculator, Title Builder, Listing Builder, Compliance Checker
+- **Stage 5** — Rank Tracker, Launch Planner, Ads export
+
+156/156 unit tests passing as of the last full run. Everything is rule-based (no AI in the core
+pipeline — see `docs/architecture.md`).
+
+**Not yet started:** Stage 6 (SaaS layer — accounts, plans/limits, billing, admin panel,
+Proghive.com integration) and Stage 7 (ongoing backtesting/calibration against real sales data).
+
+## Known open items (code/product, not per-book)
+
+- **BSR → daily-sales curve is provisional** (`sales = 100000 * BSR^-1.0` in
+  `app/keywords/scoring.py`). Needs calibration against real sales-vs-BSR data points (Proghive's
+  own client books, or a purchased dataset). Recalibrating will shift every Success Score already
+  computed.
+- **Amazon anti-bot blocking is real, ongoing, and sometimes severe** — not a one-time bug.
+  The `CircuitBreaker` fix (see `docs/architecture.md`) stopped the *worst* failure mode (an
+  unbounded stall), but reports regularly still come back with 0 keywords/books "Amazon slowed us
+  down" warnings. See "Per-book history" below for how bad this has actually been in practice.
+  There is no code fix that eliminates this — only waiting (minutes to multiple days) and retrying.
+- **VAT not modeled in Pricing Calculator**; 35% royalty option's file-size-tiered minimum price
+  simplified to one number per marketplace (both flagged in-app, low practical impact).
+- **Full Docker image rebuild for the CircuitBreaker pacing fix**: the fix has been hot-patched
+  into the running container's writable layer since it was written and has survived restarts so
+  far, but has not yet been baked into the image via `docker compose up -d --build`. Low risk, but
+  worth doing properly at some point.
+
+## Book 1 — "Journaling for Mental Clarity" (niche confirmed, pipeline complete)
+
+Full title: *Journaling for Mental Clarity: A Guided Workbook for Self-Reflection and Growth*.
+Ran the entire pipeline end-to-end with real data: Niche Finder → Category Finder (**deep** depth —
+quick depth had badly undersold the real opportunity here) → Keyword Research (**quick** depth —
+deep depth hit heavy Amazon blocking and failed) → Title Builder → Listing Builder → Compliance
+Checker → Ads Export → Pricing Calculator → Launch Planner.
+
+Assumed (not yet confirmed by Jahid): ebook $5.99, paperback $12.99 / 130 pages / 6×9 regular trim /
+black ink.
+
+**Still open for book 1:**
+- 4 of 7 backend search keywords fail KDP's no-repeat-root-word compliance rule — deferred by
+  Jahid ("do it later"), not yet revisited.
+- Assumed prices/page count above not yet confirmed with Jahid.
+- Report IDs (for direct DB/API lookup if resuming this book):
+  `keyword_report_id=8713f393-85f0-448b-a498-7b41aa5a3089`,
+  `listing_build_id=ef8abcc6-29c4-423d-81d6-dcf79978f42a`,
+  `ads_export_id=9648b6f2-f8b0-4020-8aef-23488f7414fd`,
+  `category_report_id (deep)=11af1782-72e7-4c14-b677-b56057eeb9db`,
+  `pricing_ebook_id=f201a505-8064-482a-afc1-dc79143ab6d5`,
+  `pricing_paperback_id=cb05ff0b-17d3-4d4e-b86f-f0b04aa0de47`,
+  `launch_plan_ebook_id=eb627921-b48b-4a01-a73f-3212201f7752`,
+  `launch_plan_paperback_id=579689a0-435e-412b-b200-65068ef0834b`.
+
+## Book 2 — niche not yet confirmed (in progress, repeatedly blocked by Amazon)
+
+Candidate ideas (5): Gratitude Journal for Daily Reflection, Habit Tracker for Building Better
+Routines, Anxiety Relief Workbook for Adults, Sleep Journal for Better Rest, Affirmations Workbook
+for Self-Confidence.
+
+**Niche Finder** — took from 2026-12-03 to 2026-12-09 (five attempts across a week) to get any
+usable data at all, due to persistent Amazon blocking:
+- 2026-12-03: two attempts stalled indefinitely, killed.
+- 2026-12-05: finished but 0/5 ideas usable (4 fully blocked, 1 partial with no keyword data).
+- 2026-12-06: finished but 0/5 usable, trend worsened from the 12-05 attempt.
+- 2026-12-09 (after waiting 3 extra days per Jahid's choice): real improvement — 2/5 ideas came
+  back clean with no warnings: **Affirmations Workbook for Self-Confidence (score 41.0, medium
+  entry barrier)** and **Habit Tracker for Building Better Routines (score 34.6, medium entry
+  barrier)**. The other 3 ideas still failed completely and were dropped by Jahid's choice —
+  only these two carried forward.
+
+**Category Finder** (2026-12-09, quick depth, both ideas, per Jahid's choice to compare rather than
+pick one yet) — both heavily saturated, same quick-depth-undersells pattern as book 1:
+- Affirmations: best option "Journal Writing Self-Help" — 0.13 opportunity, 1.00 competitiveness,
+  fit 2/10, avg 9514.5 reviews. `category_report_id=fd727333-0928-4359-aafb-2750e829c321`
+- Habit Tracker: best option "Personal Time Management" — 0.13 opportunity, 1.00 competitiveness,
+  fit 3/10 (best fit of either idea), avg 20712.7 reviews.
+  `category_report_id=e76fc192-55bb-4242-866b-f3e9292502b6`
+
+Decision 2026-12-13: rather than re-run at deep depth, Jahid chose to proceed with the quick-depth
+results as-is and move straight to Keyword Research on both ideas, to compare afterward.
+
+**Keyword Research** (2026-12-13, quick depth, both ideas) — poor, Amazon blocking still active:
+- Affirmations Workbook for Self-Confidence: **complete failure** — 0 keywords scored, 0 books
+  analysed. `keyword_report_id=ecea7998-3bdf-4426-9e36-3b9f77a66094`
+- Habit Tracker for Building Better Routines: **barely partial** — only 1 keyword scored ("habit
+  tracker planner journal", KOS 39.5, demand 0.63, relevance 0.82, competition 0.49, 4.1 sales/day,
+  94.5 avg reviews), 2 books analysed. `keyword_report_id=5906b16c-d587-4502-9d42-078cc46bd2bf`
+
+Neither result meets the "no incomplete data" bar. **Decision 2026-12-13:** Jahid chose to wait a
+few days before retrying, rather than retry immediately or proceed with Habit Tracker's thin data.
+
+**Next action when resuming book 2:** check whether Amazon's blocking has eased (a short `smoke`
+test is a cheap first check), then retry Keyword Research (quick depth) on both ideas. If Habit
+Tracker continues to be the stronger of the two (better category fit, has gotten at least one real
+keyword each attempt so far), it is the likely pick — but per the project's own standard, don't
+commit to a niche on partial data; get a full clean result first.
+
+## Working notes carried over from local development
+
+- Development happens through Docker Desktop's container **Debug console** (formerly "Exec"),
+  not by double-clicking `.bat` files — those have repeatedly, unpredictably failed to launch via
+  File Explorer for reasons never root-caused. The Debug console is the reliable method.
+- A stuck-looking scraping process should be checked for liveness (`/proc/[pid]/cmdline`) before
+  assuming it's hung — the `CircuitBreaker`'s cooldown can legitimately make a run go quiet for
+  20–30+ minutes at a time.

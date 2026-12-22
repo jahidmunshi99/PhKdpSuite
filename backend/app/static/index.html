@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KDP Author Tools — Proghive Tools</title>
+<style>
+  :root { --ink:#1d2433; --muted:#667085; --line:#e4e7ec; --bg:#f7f8fa; --brand:#2952cc; --good:#12805c; --warn:#b54708; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; display:flex; align-items:center; gap:10px; }
+  header b { font-size:17px; } header span { color:var(--muted); }
+  nav.tabs { background:#fff; border-bottom:1px solid var(--line); display:flex; gap:4px; padding:0 20px; }
+  nav.tabs button { background:none; border:0; border-bottom:3px solid transparent; padding:12px 14px; font:inherit; font-weight:600; color:var(--muted); cursor:pointer; }
+  nav.tabs button.active { color:var(--brand); border-bottom-color:var(--brand); }
+  main { max-width:1100px; margin:24px auto; padding:0 20px; }
+  .tabpage { display:none; } .tabpage.active { display:block; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:18px; }
+  h2 { font-size:17px; margin:0 0 14px; }
+  label { display:block; font-weight:600; font-size:13px; margin:10px 0 4px; }
+  input, select, textarea { width:100%; padding:9px 11px; border:1px solid #cfd4dc; border-radius:7px; font:inherit; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .depth { display:flex; gap:10px; } .depth label { flex:1; border:1px solid #cfd4dc; border-radius:7px; padding:9px 11px; font-weight:400; cursor:pointer; margin:0; }
+  .depth input { width:auto; margin-right:6px; } .depth small { display:block; color:var(--muted); }
+  button.primary { background:var(--brand); color:#fff; border:0; border-radius:7px; padding:10px 18px; font:inherit; font-weight:600; cursor:pointer; }
+  button.primary:disabled { opacity:.5; cursor:default; } button.ghost { background:#fff; color:var(--brand); border:1px solid #cfd4dc; padding:5px 10px; font-size:13px; border-radius:7px; cursor:pointer; font:inherit; }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin:10px 0 6px; } .bar div { height:100%; background:var(--brand); width:0; transition:width .4s; }
+  .muted { color:var(--muted); font-size:13px; }
+  .box { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .box code { flex:1; font:14px ui-monospace,Consolas,monospace; background:var(--bg); padding:6px 9px; border-radius:6px; }
+  .box .n { width:22px; color:var(--muted); font-weight:600; } .box .c { width:52px; text-align:right; color:var(--muted); font-size:12px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; } th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th { font-size:12px; color:var(--muted); font-weight:600; white-space:nowrap; } td.num, th.num { text-align:right; }
+  .kos { font-weight:700; } .hi { color:var(--good); } .mid { color:#b08800; } .lo { color:var(--warn); }
+  .warn { background:#fffaeb; border:1px solid #fedf89; color:#93370d; border-radius:7px; padding:8px 12px; margin:8px 0; font-size:13px; }
+  .err { background:#fef3f2; border:1px solid #fecdca; color:#b42318; border-radius:7px; padding:8px 12px; }
+  .note { background:#eff4ff; border:1px solid #c7d7fe; color:#2952cc; border-radius:7px; padding:8px 12px; margin:6px 0; font-size:13px; }
+  .chips span { display:inline-block; background:var(--bg); border:1px solid var(--line); border-radius:14px; padding:2px 10px; margin:3px 4px 3px 0; font-size:13px; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:600; }
+  .pill.low { background:#eafff0; color:var(--good); } .pill.medium { background:#fff6e0; color:#b08800; } .pill.high { background:#fef3f2; color:var(--warn); }
+  .hidden { display:none; }
+  .idea-row { border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px; position:relative; }
+  .idea-row .rm { position:absolute; top:8px; right:8px; }
+  .rank { font-weight:700; font-size:16px; } .rank.r1 { color:var(--good); }
+  .reco { background:#eafff0; border:1px solid #b7f0cb; color:#065f36; border-radius:8px; padding:10px 14px; margin:8px 0 14px; font-weight:600; }
+  .pick-row { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .pick-row input { width:auto; }
+  .royalty-big { font-size:28px; font-weight:700; color:var(--good); }
+  .price-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin:10px 0; }
+  .price-grid div { background:var(--bg); border-radius:8px; padding:10px 12px; }
+  .price-grid .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+  .price-grid .val { font-size:17px; font-weight:700; margin-top:2px; }
+  .inline-check { display:flex; align-items:center; gap:8px; margin:10px 0; }
+  .inline-check input { width:auto; }
+  .cand { border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:10px; }
+  .cand-title { font-size:16px; font-weight:700; margin-bottom:2px; }
+  .cand-subtitle { color:var(--muted); font-size:13.5px; margin-bottom:8px; }
+  .pill.pass { background:#eafff0; color:var(--good); } .pill.fail { background:#fef3f2; color:var(--warn); }
+  .cand-meta { font-size:12px; color:var(--muted); margin:6px 0; }
+  .cand ul { margin:6px 0 0; padding-left:18px; font-size:13px; }
+  .cand ul.violations li { color:var(--warn); } .cand ul.warnings li { color:#93370d; }
+  .desc-preview { border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:8px 0; background:#fafbfc; font-size:14px; line-height:1.5; }
+  .desc-raw { font-family:monospace; font-size:12px; white-space:pre-wrap; word-break:break-word; background:#f4f4f4; border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; color:#444; }
+  .bk-item { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .bk-item:last-child { border-bottom:none; }
+  .bk-kw { font-weight:600; flex:1; }
+  .cat-item { padding:6px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .cat-item:last-child { border-bottom:none; }
+  .cc-section { border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:10px; }
+  .cc-section h4 { margin:0 0 6px; font-size:14.5px; }
+  .cc-section ul { margin:6px 0 0; padding-left:18px; font-size:13px; }
+  .cc-section ul.violations li { color:var(--warn); } .cc-section ul.warnings li { color:#2952cc; }
+  .cc-overall { font-size:16px; font-weight:700; margin-bottom:10px; }
+  .cc-mode-row { display:flex; gap:16px; margin:6px 0 14px; font-size:14px; }
+  .cc-mode-row label { display:flex; align-items:center; gap:6px; font-weight:400; }
+  .cc-mode-row input { width:auto; }
+</style>
+</head>
+<body>
+<header><b>Proghive Tools</b><span>· KDP Author Success Engine</span></header>
+<nav class="tabs">
+  <button class="tab-btn active" data-tab="keyword">Keyword Research</button>
+  <button class="tab-btn" data-tab="competitor">Competitor Analyzer</button>
+  <button class="tab-btn" data-tab="category">Category Finder</button>
+  <button class="tab-btn" data-tab="niche">Niche Finder</button>
+  <button class="tab-btn" data-tab="plan">Book Planner</button>
+  <button class="tab-btn" data-tab="price">Pricing Calculator</button>
+  <button class="tab-btn" data-tab="titles">Title Builder</button>
+  <button class="tab-btn" data-tab="listing">Listing Builder</button>
+  <button class="tab-btn" data-tab="compliance">Compliance Checker</button>
+  <button class="tab-btn" data-tab="rank">Rank Tracker</button>
+  <button class="tab-btn" data-tab="launch">Launch Planner</button>
+  <button class="tab-btn" data-tab="ads">Ads Export</button>
+</nav>
+<main>
+
+  <div class="card" id="keyCard">
+    <h2>Access key</h2>
+    <label for="apikey">Enter the ADMIN_API_KEY from your .env file</label>
+    <input id="apikey" type="password" autocomplete="off">
+    <p class="muted">Saved in this browser only. Used by all three tools below.</p>
+  </div>
+
+  <!-- ===================== Keyword Research ===================== -->
+  <div class="tabpage active" id="tab-keyword">
+    <div class="card">
+      <h2>Your book</h2>
+      <label for="title">Book title</label>
+      <input id="title" placeholder="e.g. Vegetable Gardening for Beginners">
+      <label for="subtitle">Subtitle</label>
+      <input id="subtitle" placeholder="e.g. A Simple Guide to Growing Vegetables at Home">
+      <div class="row">
+        <div>
+          <label for="mp">Amazon marketplace</label>
+          <select id="mp"></select>
+        </div>
+        <div>
+          <label>Research depth</label>
+          <div class="depth">
+            <label><input type="radio" name="depth" value="quick" checked>Quick<small id="estQuick"></small></label>
+            <label><input type="radio" name="depth" value="deep">Deep<small id="estDeep"></small></label>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:16px"><button class="primary" id="run">Find keywords</button></p>
+      <div id="formErr" class="err hidden"></div>
+    </div>
+
+    <div class="card hidden" id="progressCard">
+      <h2 id="progTitle">Researching…</h2>
+      <div class="bar"><div id="progBar"></div></div>
+      <div class="muted" id="progStage"></div>
+    </div>
+
+    <div id="results" class="hidden">
+      <div class="card">
+        <h2>Your 7 KDP keyword boxes</h2>
+        <p class="muted">Paste each line into one keyword box in KDP. Words from your title and subtitle are left out because Amazon already indexes them.</p>
+        <div id="boxes"></div>
+        <div id="warnings"></div>
+      </div>
+      <div class="card">
+        <h2>Scored keywords</h2>
+        <p class="muted">KOS 0–100: higher means more demand and sales with less competition. Sorted best first.</p>
+        <div style="overflow-x:auto"><table id="kwTable"></table></div>
+      </div>
+      <div class="card">
+        <h2>More relevant searches</h2>
+        <p class="muted">Real Amazon searches related to your book that were not fully scored.</p>
+        <div class="chips" id="more"></div>
+      </div>
+      <div class="card"><h2>About this report</h2><div class="muted" id="stats"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Recent reports</h2>
+      <div id="recent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+  <!-- ===================== Competitor Analyzer ===================== -->
+  <div class="tabpage" id="tab-competitor">
+    <div class="card">
+      <h2>Keyword or niche to analyse</h2>
+      <label for="cpKeyword">Keyword / niche</label>
+      <input id="cpKeyword" placeholder="e.g. vegetable gardening for beginners">
+      <div class="row">
+        <div>
+          <label for="cpMp">Amazon marketplace</label>
+          <select id="cpMp"></select>
+        </div>
+        <div>
+          <label>Research depth</label>
+          <div class="depth">
+            <label><input type="radio" name="cpDepth" value="quick" checked>Quick<small id="cpEstQuick"></small></label>
+            <label><input type="radio" name="cpDepth" value="deep">Deep<small id="cpEstDeep"></small></label>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:16px"><button class="primary" id="cpRun">Analyse competitors</button></p>
+      <div id="cpFormErr" class="err hidden"></div>
+    </div>
+
+    <div class="card hidden" id="cpProgressCard">
+      <h2 id="cpProgTitle">Researching…</h2>
+      <div class="bar"><div id="cpProgBar"></div></div>
+      <div class="muted" id="cpProgStage"></div>
+    </div>
+
+    <div id="cpResults" class="hidden">
+      <div class="card">
+        <h2>Competitive landscape</h2>
+        <div id="cpSummary"></div>
+        <div id="cpNotes"></div>
+        <div id="cpWarnings"></div>
+      </div>
+      <div class="card">
+        <h2>Competing books</h2>
+        <p class="muted">The books currently ranking for this keyword, sorted by sales rank.</p>
+        <div style="overflow-x:auto"><table id="cpTable"></table></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent reports</h2>
+      <div id="cpRecent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+  <!-- ===================== Category Finder ===================== -->
+  <div class="tabpage" id="tab-category">
+    <div class="card">
+      <h2>Your book</h2>
+      <label for="ctTitle">Book title</label>
+      <input id="ctTitle" placeholder="e.g. Vegetable Gardening for Beginners">
+      <label for="ctSubtitle">Subtitle</label>
+      <input id="ctSubtitle" placeholder="e.g. A Simple Guide to Growing Vegetables at Home">
+      <div class="row">
+        <div>
+          <label for="ctMp">Amazon marketplace</label>
+          <select id="ctMp"></select>
+        </div>
+        <div>
+          <label>Research depth</label>
+          <div class="depth">
+            <label><input type="radio" name="ctDepth" value="quick" checked>Quick<small id="ctEstQuick"></small></label>
+            <label><input type="radio" name="ctDepth" value="deep">Deep<small id="ctEstDeep"></small></label>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:16px"><button class="primary" id="ctRun">Find categories</button></p>
+      <div id="ctFormErr" class="err hidden"></div>
+    </div>
+
+    <div class="card hidden" id="ctProgressCard">
+      <h2 id="ctProgTitle">Researching…</h2>
+      <div class="bar"><div id="ctProgBar"></div></div>
+      <div class="muted" id="ctProgStage"></div>
+    </div>
+
+    <div id="ctResults" class="hidden">
+      <div class="card">
+        <h2>Candidate categories</h2>
+        <p class="muted" id="ctIntro"></p>
+        <div id="ctNotes"></div>
+        <div id="ctWarnings"></div>
+        <div style="overflow-x:auto"><table id="ctTable"></table></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent reports</h2>
+      <div id="ctRecent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+  <!-- ===================== Niche Finder ===================== -->
+  <div class="tabpage" id="tab-niche">
+    <div class="card">
+      <h2>Book ideas to compare</h2>
+      <p class="muted">Add up to 5 book ideas (title + subtitle). Each runs a Keyword Research and a Competitor Analyzer pass, then gets ranked by a single Success Score.</p>
+      <div id="nfIdeas"></div>
+      <p><button class="ghost" id="nfAddIdea">+ Add another idea</button></p>
+      <div class="row">
+        <div>
+          <label for="nfMp">Amazon marketplace</label>
+          <select id="nfMp"></select>
+        </div>
+        <div>
+          <label>Research depth</label>
+          <div class="depth">
+            <label><input type="radio" name="nfDepth" value="quick" checked>Quick<small id="nfEstQuick"></small></label>
+            <label><input type="radio" name="nfDepth" value="deep">Deep<small id="nfEstDeep"></small></label>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:16px"><button class="primary" id="nfRun">Compare ideas</button></p>
+      <div id="nfFormErr" class="err hidden"></div>
+    </div>
+
+    <div class="card hidden" id="nfProgressCard">
+      <h2 id="nfProgTitle">Comparing…</h2>
+      <div class="bar"><div id="nfProgBar"></div></div>
+      <div class="muted" id="nfProgStage"></div>
+    </div>
+
+    <div id="nfResults" class="hidden">
+      <div class="card">
+        <h2>Ranked ideas</h2>
+        <div id="nfNotes"></div>
+        <div id="nfTable"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent reports</h2>
+      <div id="nfRecent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+  <!-- ===================== Book Planner ===================== -->
+  <div class="tabpage" id="tab-plan">
+    <div class="card">
+      <h2>Pick an idea to plan</h2>
+      <p class="muted">Choose a finished Niche Finder report, then one of its ideas. Book Planner runs a fresh
+        Category Finder pass for it and combines everything into one full book plan.</p>
+      <label for="pbNicheSelect">Niche Finder report</label>
+      <select id="pbNicheSelect"><option value="">Enter your access key to see reports</option></select>
+      <div id="pbIdeaPicker"></div>
+      <div class="row">
+        <div></div>
+        <div>
+          <label>Category research depth</label>
+          <div class="depth">
+            <label><input type="radio" name="pbDepth" value="quick" checked>Quick<small id="pbEstQuick"></small></label>
+            <label><input type="radio" name="pbDepth" value="deep">Deep<small id="pbEstDeep"></small></label>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:16px"><button class="primary" id="pbRun">Create book plan</button></p>
+      <div id="pbFormErr" class="err hidden"></div>
+    </div>
+
+    <div class="card hidden" id="pbProgressCard">
+      <h2 id="pbProgTitle">Planning…</h2>
+      <div class="bar"><div id="pbProgBar"></div></div>
+      <div class="muted" id="pbProgStage"></div>
+    </div>
+
+    <div id="pbResults" class="hidden">
+      <div class="card">
+        <h2 id="pbTitle">Book plan</h2>
+        <p class="muted" id="pbSubtitle"></p>
+        <div id="pbReco" class="reco"></div>
+        <p>
+          <span class="kos" id="pbScore"></span> / 100
+          &nbsp; <span class="pill" id="pbBarrierPill"></span>
+        </p>
+        <div id="pbNotes"></div>
+        <div id="pbWarnings"></div>
+        <p style="margin-top:10px"><button class="ghost" id="pbCopy">Copy plan as text</button></p>
+      </div>
+      <div class="card">
+        <h2>Keywords</h2>
+        <p class="muted" id="pbKwStats"></p>
+        <div class="chips" id="pbTopKeywords"></div>
+      </div>
+      <div class="card">
+        <h2>Competitive landscape</h2>
+        <div id="pbCompSummary"></div>
+      </div>
+      <div class="card">
+        <h2>Recommended categories</h2>
+        <p class="muted" id="pbCatIntro"></p>
+        <div style="overflow-x:auto"><table id="pbCatTable"></table></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent plans</h2>
+      <div id="pbRecent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+
+  <!-- ===================== Pricing Calculator ===================== -->
+  <div class="tabpage" id="tab-price">
+    <div class="card">
+      <h2>Calculate your royalty</h2>
+      <p class="muted">Pure KDP math -- no Amazon lookup needed, so this is instant. Optionally link a
+        finished Niche Finder idea or Competitor Analyzer report to compare your price against what's
+        already selling in that niche.</p>
+      <div class="row">
+        <div>
+          <label for="prFormat">Format</label>
+          <select id="prFormat">
+            <option value="ebook">eBook</option>
+            <option value="paperback">Paperback</option>
+            <option value="hardcover">Hardcover</option>
+          </select>
+        </div>
+        <div>
+          <label for="prMp">Marketplace</label>
+          <select id="prMp"></select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="prPrice">List price</label>
+          <input id="prPrice" type="number" step="0.01" min="0.01" value="9.99">
+        </div>
+        <div id="prRoyaltyOptionWrap">
+          <label>Royalty option (eBook only)</label>
+          <div class="depth">
+            <label><input type="radio" name="prRoyaltyOption" value="70" checked>70%</label>
+            <label><input type="radio" name="prRoyaltyOption" value="35">35%</label>
+          </div>
+        </div>
+      </div>
+
+      <div id="prEbookFields">
+        <label for="prFileSize">File size (MB) -- affects the 70% option's delivery cost</label>
+        <input id="prFileSize" type="number" step="0.1" min="0" value="3">
+      </div>
+
+      <div id="prPrintFields" class="hidden">
+        <div class="row">
+          <div>
+            <label for="prPages">Page count</label>
+            <input id="prPages" type="number" step="1" min="24" value="240">
+          </div>
+          <div>
+            <label for="prTrim">Trim size</label>
+            <select id="prTrim"><option value="regular">Regular</option><option value="large">Large</option></select>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="prInk">Interior ink</label>
+            <select id="prInk"><option value="black">Black &amp; white</option><option value="color">Color</option></select>
+          </div>
+          <div id="prColorTierWrap" class="hidden">
+            <label for="prColorTier">Color tier</label>
+            <select id="prColorTier"><option value="premium">Premium color</option><option value="standard">Standard color</option></select>
+          </div>
+        </div>
+        <div class="inline-check" id="prEdWrap">
+          <input type="checkbox" id="prExpandedDist"><label for="prExpandedDist" style="margin:0">Expanded Distribution (paperback, US/UK only -- flat 40% royalty)</label>
+        </div>
+      </div>
+
+      <h2 style="margin-top:18px">Compare against a niche (optional)</h2>
+      <label for="prNicheSelect">Niche Finder report</label>
+      <select id="prNicheSelect"><option value="">Enter your access key to see reports</option></select>
+      <div id="prIdeaPicker"></div>
+
+      <p style="margin-top:16px"><button class="primary" id="prRun">Calculate</button></p>
+      <div id="prFormErr" class="err hidden"></div>
+    </div>
+
+    <div id="prResults" class="hidden">
+      <div class="card">
+        <h2 id="prResTitle">Result</h2>
+        <p>Royalty per sale: <span class="royalty-big" id="prRoyaltyBig"></span></p>
+        <div class="price-grid">
+          <div><div class="lbl">List price</div><div class="val" id="prOutListPrice"></div></div>
+          <div><div class="lbl" id="prOutCostLabel">Printing cost</div><div class="val" id="prOutCost"></div></div>
+          <div><div class="lbl">Royalty rate</div><div class="val" id="prOutRate"></div></div>
+          <div><div class="lbl">Min. list price</div><div class="val" id="prOutMin"></div></div>
+          <div><div class="lbl">Max. list price</div><div class="val" id="prOutMax"></div></div>
+          <div id="prMedianBox" class="hidden"><div class="lbl">Market median price</div><div class="val" id="prOutMedian"></div></div>
+        </div>
+        <div id="prSuggestedRange"></div>
+        <div id="prWarnings"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent calculations</h2>
+      <div id="prRecent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+  <div class="tabpage" id="tab-titles">
+    <div class="card">
+      <h2>Build titles from a Keyword Research report</h2>
+      <p class="muted">Pick a finished Keyword Research report and this generates title/subtitle
+        candidates from its already-scored keywords using proven KDP title patterns -- no AI writing
+        involved. Each candidate is checked against KDP's title &amp; subtitle metadata policy.</p>
+      <label for="tbReportSelect">Keyword Research report</label>
+      <select id="tbReportSelect"><option value="">Enter your access key to see reports</option></select>
+      <div class="row">
+        <div>
+          <label for="tbMaxCandidates">Candidates to generate</label>
+          <input id="tbMaxCandidates" type="number" min="1" max="20" value="10">
+        </div>
+      </div>
+      <p style="margin-top:16px"><button class="primary" id="tbRun">Build titles</button></p>
+      <div id="tbFormErr" class="err hidden"></div>
+    </div>
+
+    <div id="tbResults" class="hidden">
+      <div class="card">
+        <h2 id="tbResTitle">Title candidates</h2>
+        <div id="tbNotes"></div>
+        <div id="tbCandidates"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent title builds</h2>
+      <div id="tbRecent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+  <div class="tabpage" id="tab-listing">
+    <div class="card">
+      <h2>Build a full KDP listing</h2>
+      <p class="muted">Pick a finished Keyword Research report (required), and optionally a Title
+        Builder result and a Category Finder report to pull in. This generates bullet points, a
+        book description, up to 7 backend search keywords, and up to 3 recommended categories --
+        each checked against KDP's listing-metadata policy.</p>
+      <label for="llReportSelect">Keyword Research report</label>
+      <select id="llReportSelect"><option value="">Enter your access key to see reports</option></select>
+      <label for="llTitleBuildSelect">Title Builder result (optional -- overrides title/subtitle)</label>
+      <select id="llTitleBuildSelect"><option value="">None -- use the book's own title/subtitle</option></select>
+      <label for="llCategorySelect">Category Finder report (optional)</label>
+      <select id="llCategorySelect"><option value="">None -- categories will be left empty</option></select>
+      <div class="row">
+        <div>
+          <label for="llCopyMode">Copy mode</label>
+          <select id="llCopyMode">
+            <option value="rule_based">Rule-based (no AI)</option>
+            <option value="ai_assisted">AI-assisted (coming soon -- not connected yet)</option>
+          </select>
+        </div>
+        <div>
+          <label for="llMaxBullets">Bullet points to generate</label>
+          <input id="llMaxBullets" type="number" min="3" max="8" value="5">
+        </div>
+      </div>
+      <p style="margin-top:16px"><button class="primary" id="llRun">Build listing</button></p>
+      <div id="llFormErr" class="err hidden"></div>
+    </div>
+
+    <div id="llResults" class="hidden">
+      <div class="card">
+        <h2 id="llResTitle">Listing</h2>
+        <div id="llNotes"></div>
+        <div id="llTitleBlock"></div>
+        <h3>Bullet points</h3>
+        <div id="llBullets"></div>
+        <h3>Description</h3>
+        <div id="llDescCompliance"></div>
+        <div id="llDescPreview" class="desc-preview"></div>
+        <div id="llDescRaw" class="desc-raw"></div>
+        <h3>Backend search keywords</h3>
+        <div id="llBackendKeywords"></div>
+        <h3>Categories</h3>
+        <div id="llCategories"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent listing builds</h2>
+      <div id="llRecent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+  <div class="tabpage" id="tab-compliance">
+    <div class="card">
+      <h2>Compliance Checker</h2>
+      <p class="muted">A single audit covering everything KDP checks: title/subtitle,
+        description, backend search keywords, and categories (pulled straight from a finished
+        Listing Builder result), plus broader content-policy checks -- illegal/infringing
+        content, offensive-content red flags, public-domain reprint signals, low-content-book
+        signals, and an AI-disclosure reminder. You can also paste any text directly for a
+        quick content-policy-only check with no report required.</p>
+      <div class="cc-mode-row">
+        <label><input type="radio" name="ccMode" value="listing" checked> Pick a finished Listing Builder result</label>
+        <label><input type="radio" name="ccMode" value="text"> Paste text to check</label>
+      </div>
+      <div id="ccListingPicker">
+        <label for="ccListingSelect">Listing Builder result</label>
+        <select id="ccListingSelect"><option value="">Enter your access key to see results</option></select>
+      </div>
+      <div id="ccTextPicker" class="hidden">
+        <label for="ccRawText">Text to check</label>
+        <textarea id="ccRawText" rows="6" placeholder="Paste a title, description, or any other book-facing text here..."></textarea>
+      </div>
+      <p style="margin-top:16px"><button class="primary" id="ccRun">Run compliance check</button></p>
+      <div id="ccFormErr" class="err hidden"></div>
+    </div>
+
+    <div id="ccResults" class="hidden">
+      <div class="card">
+        <h2>Audit result</h2>
+        <div id="ccOverall" class="cc-overall"></div>
+        <div id="ccSections"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent compliance checks</h2>
+      <div id="ccRecent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+  <div class="tabpage" id="tab-rank">
+    <div class="card">
+      <h2>Add a book to track</h2>
+      <p class="muted">Rank Tracker keeps a daily history of BSR, price and reviews for your own
+        books, plus where each one lands on page 1 of Amazon search for the keywords you care
+        about -- so you can see whether a listing or ad change actually moved the needle. Unlike
+        the reports above, a tracked book stays on your watchlist and keeps collecting history
+        every day (via the scheduled daily job) until you remove it.</p>
+      <label for="rtAsin">ASIN</label>
+      <input id="rtAsin" placeholder="e.g. 1641526270">
+      <label for="rtMp">Marketplace</label>
+      <select id="rtMp"></select>
+      <label for="rtLabel">Label (optional, your own name for this book)</label>
+      <input id="rtLabel" placeholder="e.g. My Gardening Book">
+      <h3 style="margin-top:16px">Keywords to track (optional)</h3>
+      <div id="rtKeywords"></div>
+      <p><button class="ghost" id="rtAddKeyword" type="button">+ Add keyword</button></p>
+      <p style="margin-top:8px"><button class="primary" id="rtAdd">Add to watchlist</button></p>
+      <div id="rtFormErr" class="err hidden"></div>
+    </div>
+
+    <div class="card">
+      <h2>Your watchlist</h2>
+      <div id="rtWatchlist" class="muted">Enter your access key to see your watchlist.</div>
+    </div>
+
+    <div id="rtHistoryCard" class="card hidden">
+      <h2 id="rtHistoryTitle">History</h2>
+      <div id="rtHistoryBody"></div>
+    </div>
+  </div>
+
+  <div class="tabpage" id="tab-launch">
+    <div class="card">
+      <h2>Plan your launch</h2>
+      <p class="muted">Works from just a title, subtitle, and category -- no confirmed niche or
+        Keyword Research report needed. Builds a day-by-day pre-launch/launch/post-launch checklist
+        plus a pricing schedule together.</p>
+      <div class="row">
+        <div>
+          <label for="lpTitle">Book title</label>
+          <input id="lpTitle" type="text" placeholder="e.g. Journaling for Mental Clarity">
+        </div>
+        <div>
+          <label for="lpSubtitle">Subtitle (optional)</label>
+          <input id="lpSubtitle" type="text">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="lpCategory">Category (optional)</label>
+          <input id="lpCategory" type="text" placeholder="e.g. Self-Help &gt; Journal Writing">
+        </div>
+        <div>
+          <label for="lpMp">Marketplace</label>
+          <select id="lpMp"></select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="lpFormat">Format</label>
+          <select id="lpFormat">
+            <option value="ebook">eBook</option>
+            <option value="paperback">Paperback</option>
+            <option value="hardcover">Hardcover</option>
+          </select>
+        </div>
+        <div>
+          <label for="lpPrice">List price</label>
+          <input id="lpPrice" type="number" step="0.01" min="0.01" value="9.99">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="lpLaunchDate">Launch date (optional -- defaults to 14 days from today)</label>
+          <input id="lpLaunchDate" type="date">
+        </div>
+        <div>
+          <label>Royalty option (eBook only)</label>
+          <div class="depth">
+            <label><input type="radio" name="lpRoyaltyOption" value="70" checked>70%</label>
+            <label><input type="radio" name="lpRoyaltyOption" value="35">35%</label>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="lpPages">Page count (print only)</label>
+          <input id="lpPages" type="number" step="1" min="24" value="240">
+        </div>
+        <div>
+          <label for="lpInk">Interior ink (print only)</label>
+          <select id="lpInk"><option value="black">Black &amp; white</option><option value="color">Color</option></select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="lpTrim">Trim size (print only)</label>
+          <select id="lpTrim"><option value="regular">Regular</option><option value="large">Large</option></select>
+        </div>
+        <div>
+          <label for="lpColorTier">Color tier (print, color ink only)</label>
+          <select id="lpColorTier"><option value="">N/A</option><option value="premium">Premium color</option><option value="standard">Standard color</option></select>
+        </div>
+      </div>
+      <div class="inline-check">
+        <input type="checkbox" id="lpExpandedDist"><label for="lpExpandedDist" style="margin:0">Expanded Distribution (paperback, US/UK only -- flat 40% royalty)</label>
+      </div>
+      <p style="margin-top:16px"><button class="primary" id="lpRun">Build launch plan</button></p>
+      <div id="lpFormErr" class="err hidden"></div>
+    </div>
+
+    <div id="lpResults" class="hidden">
+      <div class="card">
+        <h2 id="lpResTitle">Launch plan</h2>
+        <div id="lpNotes"></div>
+        <h3>Checklist</h3>
+        <div id="lpChecklist"></div>
+        <h3 style="margin-top:16px">Pricing schedule</h3>
+        <div id="lpSchedule"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent launch plans</h2>
+      <div id="lpRecent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+  <div class="tabpage" id="tab-ads">
+    <div class="card">
+      <h2>Export a Sponsored Products bulksheet</h2>
+      <p class="muted">Pick a finished Keyword Research report and this builds a ready-to-upload
+        Amazon Ads Sponsored Products bulksheet CSV (Campaign + Ad Group + Keywords) for a new
+        manual-targeting campaign, with bid suggestions from the report's scored keywords --
+        no live Amazon Ads account connection involved.</p>
+      <label for="aeReportSelect">Keyword Research report</label>
+      <select id="aeReportSelect"><option value="">Enter your access key to see reports</option></select>
+      <div class="row">
+        <div>
+          <label for="aeCampaignName">Campaign name (optional -- defaults to "&lt;book title&gt; - Launch")</label>
+          <input id="aeCampaignName" type="text">
+        </div>
+        <div>
+          <label for="aeDailyBudget">Daily budget ($)</label>
+          <input id="aeDailyBudget" type="number" step="0.01" min="0.01" value="10">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="aeSku">SKU / ASIN (optional -- leave blank if not published yet)</label>
+          <input id="aeSku" type="text">
+        </div>
+        <div>
+          <label for="aeMaxKeywords">Max keywords</label>
+          <input id="aeMaxKeywords" type="number" min="1" max="100" value="25">
+        </div>
+      </div>
+      <p style="margin-top:16px"><button class="primary" id="aeRun">Build CSV</button></p>
+      <div id="aeFormErr" class="err hidden"></div>
+    </div>
+
+    <div id="aeResults" class="hidden">
+      <div class="card">
+        <h2 id="aeResTitle">Bulksheet ready</h2>
+        <div id="aeNotes"></div>
+        <p id="aeSummary"></p>
+        <p><a id="aeDownloadLink" class="primary" style="display:inline-block;text-decoration:none;padding:8px 14px;border-radius:6px" download>Download CSV</a></p>
+        <h3>Preview (first rows)</h3>
+        <div id="aePreview"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent exports</h2>
+      <div id="aeRecent" class="muted">Enter your access key to see reports.</div>
+    </div>
+  </div>
+
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let key = ''; try { key = localStorage.getItem('kdpKey') || ''; } catch (e) {}
+$('apikey').value = key;
+$('apikey').addEventListener('change', e => { key = e.target.value.trim(); try { localStorage.setItem('kdpKey', key); } catch (e) {} loadRecent(); cpLoadRecent(); ctLoadRecent(); nfLoadRecent(); pbLoadNicheReports(); pbLoadRecent(); prLoadNicheReports(); prLoadRecent(); tbLoadReports(); tbLoadRecent(); llLoadReports(); llLoadTitleBuilds(); llLoadCategoryReports(); llLoadRecent(); ccLoadListingBuilds(); ccLoadRecent(); rtLoadWatchlist(); lpLoadRecent(); aeLoadReports(); aeLoadRecent(); });
+
+document.querySelectorAll('.tab-btn').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tabpage').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  $('tab-' + btn.dataset.tab).classList.add('active');
+});
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', 'X-API-Key': key, ...(opts.headers || {}) } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail ? (typeof data.detail === 'string' ? data.detail : 'Please check the form.') : 'Request failed (' + res.status + ')');
+  return data;
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (v, d = 0) => v === null || v === undefined ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: d });
+
+(async () => {
+  const mps = await fetch('/api/marketplaces').then(r => r.json());
+  const opts = mps.map(m => `<option value="${m.code}">${esc(m.name)} (${esc(m.domain)})</option>`).join('');
+  $('mp').innerHTML = opts; $('cpMp').innerHTML = opts; $('ctMp').innerHTML = opts; $('nfMp').innerHTML = opts; $('rtMp').innerHTML = opts; $('lpMp').innerHTML = opts;
+  window.prAllMarketplaces = mps;
+  prRefreshMarketplaceOptions();
+  $('estQuick').textContent = 'about 7 minutes'; $('estDeep').textContent = 'about 15 minutes';
+  $('cpEstQuick').textContent = 'about 2 minutes'; $('cpEstDeep').textContent = 'about 3 minutes';
+  $('ctEstQuick').textContent = 'about 2 minutes'; $('ctEstDeep').textContent = 'about 4 minutes';
+  $('nfEstQuick').textContent = 'about 9 minutes per idea'; $('nfEstDeep').textContent = 'about 18 minutes per idea';
+  $('pbEstQuick').textContent = 'about 2 minutes'; $('pbEstDeep').textContent = 'about 4 minutes';
+  if (key) { loadRecent(); cpLoadRecent(); ctLoadRecent(); nfLoadRecent(); pbLoadNicheReports(); pbLoadRecent(); prLoadNicheReports(); prLoadRecent(); tbLoadReports(); tbLoadRecent(); llLoadReports(); llLoadTitleBuilds(); llLoadCategoryReports(); llLoadRecent(); ccLoadListingBuilds(); ccLoadRecent(); rtLoadWatchlist(); lpLoadRecent(); aeLoadReports(); aeLoadRecent(); }
+  nfAddIdeaRow(); nfAddIdeaRow();
+})();
+
+/* ---------- Keyword Research ---------- */
+$('run').onclick = async () => {
+  $('formErr').classList.add('hidden');
+  if (!key) { showErr($('formErr'), 'Enter your access key first.'); return; }
+  const body = { title: $('title').value, subtitle: $('subtitle').value, marketplace: $('mp').value,
+                 depth: document.querySelector('input[name=depth]:checked').value };
+  try {
+    $('run').disabled = true;
+    const r = await api('/api/keyword-reports', { method: 'POST', body: JSON.stringify(body) });
+    $('results').classList.add('hidden');
+    poll(r.id);
+  } catch (e) { showErr($('formErr'), e.message); $('run').disabled = false; }
+};
+function showErr(el, msg) { el.textContent = msg; el.classList.remove('hidden'); }
+
+async function poll(id) {
+  $('progressCard').classList.remove('hidden');
+  try {
+    const r = await api('/api/keyword-reports/' + id);
+    $('progBar').style.width = r.progress + '%';
+    $('progTitle').textContent = r.status === 'queued' ? 'Waiting to start…' : `Researching "${r.title}" (estimated ${r.estimated_minutes} min)`;
+    $('progStage').textContent = r.stage || '';
+    if (r.status === 'done') { $('progressCard').classList.add('hidden'); $('run').disabled = false; render(r.result); loadRecent(); return; }
+    if (r.status === 'failed') { $('progressCard').classList.add('hidden'); $('run').disabled = false; showErr($('formErr'), 'The report failed: ' + r.error); loadRecent(); return; }
+  } catch (e) { $('progStage').textContent = e.message; }
+  setTimeout(() => poll(id), 2500);
+}
+
+function render(res) {
+  $('results').classList.remove('hidden');
+  $('boxes').innerHTML = res.seven_boxes.boxes.map(b => `
+    <div class="box"><span class="n">${b.box}</span><code>${esc(b.text) || '<span class="muted">(empty)</span>'}</code>
+    <span class="c">${b.chars}/50</span><button class="ghost" data-t="${esc(b.text)}">Copy</button></div>`).join('');
+  $('boxes').querySelectorAll('button').forEach(btn => btn.onclick = () => {
+    navigator.clipboard.writeText(btn.dataset.t).then(() => { btn.textContent = 'Copied'; setTimeout(() => btn.textContent = 'Copy', 1200); });
+  });
+  $('warnings').innerHTML = (res.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  const cls = k => k >= 40 ? 'hi' : k >= 20 ? 'mid' : 'lo';
+  $('kwTable').innerHTML = `<tr><th>Keyword</th><th class="num">KOS</th><th class="num">Demand</th><th class="num">Relevance</th>
+    <th class="num">Competition</th><th class="num">Est. sales/day (top books)</th><th class="num">Median reviews</th>
+    <th class="num">Median price</th><th class="num">Results</th></tr>` +
+    res.keywords.map(k => `<tr><td>${esc(k.keyword)}</td><td class="num kos ${cls(k.kos)}">${fmt(k.kos, 1)}</td>
+      <td class="num">${fmt(k.demand * 100)}</td><td class="num">${fmt(k.relevance * 100)}</td><td class="num">${fmt(k.competition * 100)}</td>
+      <td class="num">${fmt(k.est_daily_sales_top, 1)}</td><td class="num">${fmt(k.median_reviews)}</td>
+      <td class="num">${k.median_price == null ? '—' : fmt(k.median_price, 2)}</td><td class="num">${fmt(k.total_results)}</td></tr>`).join('');
+  $('more').innerHTML = res.more_keywords.map(k => `<span>${esc(k.keyword)}</span>`).join('') || '<span class="muted">None</span>';
+  const s = res.stats;
+  $('stats').innerHTML = `Seeds from your title: <b>${res.seeds.map(esc).join(', ')}</b><br>
+    ${s.suggestion_lookups} Amazon suggestion lookups · ${s.candidates_found} searches found · ${s.rejected_as_irrelevant} removed as unrelated ·
+    ${s.keywords_scored} keywords scored · ${s.books_analysed} competitor books analysed · relevance by ${esc(s.relevance_method)} · ${Math.round(s.seconds / 60)} min<br>
+    ${res.notes.map(esc).join('<br>')}`;
+  window.scrollTo({ top: $('results').offsetTop - 10, behavior: 'smooth' });
+}
+
+async function loadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/keyword-reports');
+    $('recent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${esc(r.title)}</td><td>${r.marketplace}</td><td>${r.depth}</td>
+      <td>${r.status}</td><td>${new Date(r.created_at).toLocaleString()}</td>
+      <td>${r.status === 'done' ? `<button class="ghost" onclick="openReport('${r.id}')">Open</button>` : ''}</td></tr>`).join('') + '</table>' : 'No reports yet.';
+  } catch (e) { $('recent').textContent = e.message; }
+}
+async function openReport(id) { const r = await api('/api/keyword-reports/' + id); if (r.result) render(r.result); }
+
+/* ---------- Competitor Analyzer ---------- */
+$('cpRun').onclick = async () => {
+  $('cpFormErr').classList.add('hidden');
+  if (!key) { showErr($('cpFormErr'), 'Enter your access key first.'); return; }
+  const body = { keyword: $('cpKeyword').value, marketplace: $('cpMp').value,
+                 depth: document.querySelector('input[name=cpDepth]:checked').value };
+  try {
+    $('cpRun').disabled = true;
+    const r = await api('/api/competitor-reports', { method: 'POST', body: JSON.stringify(body) });
+    $('cpResults').classList.add('hidden');
+    cpPoll(r.id);
+  } catch (e) { showErr($('cpFormErr'), e.message); $('cpRun').disabled = false; }
+};
+
+async function cpPoll(id) {
+  $('cpProgressCard').classList.remove('hidden');
+  try {
+    const r = await api('/api/competitor-reports/' + id);
+    $('cpProgBar').style.width = r.progress + '%';
+    $('cpProgTitle').textContent = r.status === 'queued' ? 'Waiting to start…' : `Analysing "${r.keyword}" (estimated ${r.estimated_minutes} min)`;
+    $('cpProgStage').textContent = r.stage || '';
+    if (r.status === 'done') { $('cpProgressCard').classList.add('hidden'); $('cpRun').disabled = false; cpRender(r.result); cpLoadRecent(); return; }
+    if (r.status === 'failed') { $('cpProgressCard').classList.add('hidden'); $('cpRun').disabled = false; showErr($('cpFormErr'), 'The report failed: ' + r.error); cpLoadRecent(); return; }
+  } catch (e) { $('cpProgStage').textContent = e.message; }
+  setTimeout(() => cpPoll(id), 2500);
+}
+
+function cpRender(res) {
+  $('cpResults').classList.remove('hidden');
+  const s = res.summary;
+  $('cpSummary').innerHTML = `<p>Entry barrier: <span class="pill ${res.entry_barrier}">${esc(res.entry_barrier)}</span></p>
+    <p class="muted">${fmt(s.total_results)} total search results · median price ${s.median_price == null ? '—' : '$' + fmt(s.median_price, 2)} ·
+    median reviews ${fmt(s.median_reviews)} · ${fmt(s.big_publisher_share * 100)}% big-publisher share ·
+    ${fmt(s.new_entrant_share * 100)}% published in last 6 months</p>`;
+  $('cpNotes').innerHTML = (res.notes || []).map(n => `<div class="note">${esc(n)}</div>`).join('');
+  $('cpWarnings').innerHTML = (res.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  $('cpTable').innerHTML = `<tr><th>Title</th><th>Author(s)</th><th>Publisher</th><th>Format</th><th class="num">Price</th>
+    <th class="num">Rating</th><th class="num">Reviews</th><th class="num">BSR</th><th class="num">Est. sales/day</th></tr>` +
+    res.books.map(b => `<tr><td>${esc(b.title)}</td><td>${esc((b.authors || []).join(', '))}</td>
+      <td>${esc(b.publisher)}${b.big_publisher ? ' <span class="pill high">big</span>' : ''}</td><td>${esc(b.book_format)}</td>
+      <td class="num">${b.price == null ? '—' : fmt(b.price, 2)}</td><td class="num">${fmt(b.rating, 1)}</td>
+      <td class="num">${fmt(b.review_count)}</td><td class="num">${fmt(b.bsr)}</td><td class="num">${fmt(b.est_daily_sales, 1)}</td></tr>`).join('');
+  window.scrollTo({ top: $('cpResults').offsetTop - 10, behavior: 'smooth' });
+}
+
+async function cpLoadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/competitor-reports');
+    $('cpRecent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${esc(r.keyword)}</td><td>${r.marketplace}</td><td>${r.depth}</td>
+      <td>${r.status}</td><td>${new Date(r.created_at).toLocaleString()}</td>
+      <td>${r.status === 'done' ? `<button class="ghost" onclick="cpOpenReport('${r.id}')">Open</button>` : ''}</td></tr>`).join('') + '</table>' : 'No reports yet.';
+  } catch (e) { $('cpRecent').textContent = e.message; }
+}
+async function cpOpenReport(id) { const r = await api('/api/competitor-reports/' + id); if (r.result) cpRender(r.result); }
+
+/* ---------- Category Finder ---------- */
+$('ctRun').onclick = async () => {
+  $('ctFormErr').classList.add('hidden');
+  if (!key) { showErr($('ctFormErr'), 'Enter your access key first.'); return; }
+  const body = { title: $('ctTitle').value, subtitle: $('ctSubtitle').value, marketplace: $('ctMp').value,
+                 depth: document.querySelector('input[name=ctDepth]:checked').value };
+  try {
+    $('ctRun').disabled = true;
+    const r = await api('/api/category-reports', { method: 'POST', body: JSON.stringify(body) });
+    $('ctResults').classList.add('hidden');
+    ctPoll(r.id);
+  } catch (e) { showErr($('ctFormErr'), e.message); $('ctRun').disabled = false; }
+};
+
+async function ctPoll(id) {
+  $('ctProgressCard').classList.remove('hidden');
+  try {
+    const r = await api('/api/category-reports/' + id);
+    $('ctProgBar').style.width = r.progress + '%';
+    $('ctProgTitle').textContent = r.status === 'queued' ? 'Waiting to start…' : `Researching "${r.title}" (estimated ${r.estimated_minutes} min)`;
+    $('ctProgStage').textContent = r.stage || '';
+    if (r.status === 'done') { $('ctProgressCard').classList.add('hidden'); $('ctRun').disabled = false; ctRender(r.result); ctLoadRecent(); return; }
+    if (r.status === 'failed') { $('ctProgressCard').classList.add('hidden'); $('ctRun').disabled = false; showErr($('ctFormErr'), 'The report failed: ' + r.error); ctLoadRecent(); return; }
+  } catch (e) { $('ctProgStage').textContent = e.message; }
+  setTimeout(() => ctPoll(id), 2500);
+}
+
+function ctRender(res) {
+  $('ctResults').classList.remove('hidden');
+  $('ctIntro').textContent = `Based on the seed "${res.seed_used}" and ${res.competing_books_checked} competing books checked.`;
+  $('ctNotes').innerHTML = (res.notes || []).map(n => `<div class="note">${esc(n)}</div>`).join('');
+  $('ctWarnings').innerHTML = (res.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  const cls = v => v >= 0.6 ? 'hi' : v >= 0.3 ? 'mid' : 'lo';
+  $('ctTable').innerHTML = `<tr><th>Category</th><th class="num">Opportunity</th><th class="num">Competitiveness</th>
+    <th class="num">Fit</th><th class="num">Avg. reviews (top)</th><th class="num">Low-review books</th><th class="num">Median price</th></tr>` +
+    res.categories.map(c => `<tr><td>${esc(c.category)}<br><span class="muted">${esc(c.fit_note)}</span></td>
+      <td class="num kos ${cls(c.opportunity)}">${fmt(c.opportunity * 100)}</td><td class="num">${fmt(c.competitiveness * 100)}</td>
+      <td class="num">${fmt(c.fit)}</td><td class="num">${fmt(c.avg_reviews)}</td><td class="num">${fmt(c.low_review_books_in_top)}</td>
+      <td class="num">${c.median_price == null ? '—' : fmt(c.median_price, 2)}</td></tr>`).join('');
+  window.scrollTo({ top: $('ctResults').offsetTop - 10, behavior: 'smooth' });
+}
+
+async function ctLoadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/category-reports');
+    $('ctRecent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${esc(r.title)}</td><td>${r.marketplace}</td>
+      <td>${r.status}</td><td>${new Date(r.created_at).toLocaleString()}</td>
+      <td>${r.status === 'done' ? `<button class="ghost" onclick="ctOpenReport('${r.id}')">Open</button>` : ''}</td></tr>`).join('') + '</table>' : 'No reports yet.';
+  } catch (e) { $('ctRecent').textContent = e.message; }
+}
+async function ctOpenReport(id) { const r = await api('/api/category-reports/' + id); if (r.result) ctRender(r.result); }
+
+/* ---------- Niche Finder ---------- */
+let nfIdeaSeq = 0;
+function nfAddIdeaRow(title = '', subtitle = '') {
+  const rows = document.querySelectorAll('#nfIdeas .idea-row');
+  if (rows.length >= 5) return;
+  const n = ++nfIdeaSeq;
+  const div = document.createElement('div');
+  div.className = 'idea-row';
+  div.dataset.n = n;
+  div.innerHTML = `<button class="ghost rm" type="button">Remove</button>
+    <label>Idea ${rows.length + 1} — book title</label>
+    <input class="nfTitle" placeholder="e.g. Vegetable Gardening for Beginners" value="${esc(title)}">
+    <label>Subtitle</label>
+    <input class="nfSubtitle" placeholder="e.g. A Simple Guide to Growing Vegetables at Home" value="${esc(subtitle)}">`;
+  div.querySelector('.rm').onclick = () => { div.remove(); nfRenumberIdeas(); };
+  $('nfIdeas').appendChild(div);
+  nfRenumberIdeas();
+}
+function nfRenumberIdeas() {
+  document.querySelectorAll('#nfIdeas .idea-row').forEach((row, i) => {
+    row.querySelector('label').textContent = `Idea ${i + 1} — book title`;
+  });
+  $('nfAddIdea').disabled = document.querySelectorAll('#nfIdeas .idea-row').length >= 5;
+}
+$('nfAddIdea').onclick = () => nfAddIdeaRow();
+
+$('nfRun').onclick = async () => {
+  $('nfFormErr').classList.add('hidden');
+  if (!key) { showErr($('nfFormErr'), 'Enter your access key first.'); return; }
+  const niches = [...document.querySelectorAll('#nfIdeas .idea-row')].map(row => ({
+    title: row.querySelector('.nfTitle').value, subtitle: row.querySelector('.nfSubtitle').value,
+  })).filter(n => n.title.trim().length > 0);
+  if (!niches.length) { showErr($('nfFormErr'), 'Add at least one book idea.'); return; }
+  const body = { niches, marketplace: $('nfMp').value, depth: document.querySelector('input[name=nfDepth]:checked').value };
+  try {
+    $('nfRun').disabled = true;
+    const r = await api('/api/niche-reports', { method: 'POST', body: JSON.stringify(body) });
+    $('nfResults').classList.add('hidden');
+    nfPoll(r.id);
+  } catch (e) { showErr($('nfFormErr'), e.message); $('nfRun').disabled = false; }
+};
+
+async function nfPoll(id) {
+  $('nfProgressCard').classList.remove('hidden');
+  try {
+    const r = await api('/api/niche-reports/' + id);
+    $('nfProgBar').style.width = r.progress + '%';
+    $('nfProgTitle').textContent = r.status === 'queued' ? 'Waiting to start…' : `Comparing ${r.niches.length} idea(s) (estimated ${r.estimated_minutes} min)`;
+    $('nfProgStage').textContent = r.stage || '';
+    if (r.status === 'done') { $('nfProgressCard').classList.add('hidden'); $('nfRun').disabled = false; nfRender(r.result, r.id); nfLoadRecent(); return; }
+    if (r.status === 'failed') { $('nfProgressCard').classList.add('hidden'); $('nfRun').disabled = false; showErr($('nfFormErr'), 'The comparison failed: ' + r.error); nfLoadRecent(); return; }
+  } catch (e) { $('nfProgStage').textContent = e.message; }
+  setTimeout(() => nfPoll(id), 2500);
+}
+
+function nfRender(res, reportId) {
+  window.nfCurrentId = reportId || window.nfCurrentId;
+  $('nfResults').classList.remove('hidden');
+  $('nfNotes').innerHTML = (res.notes || []).map(n => `<div class="note">${esc(n)}</div>`).join('');
+  $('nfTable').innerHTML = res.niches.map((n, i) => {
+    if (n.error) {
+      return `<div class="idea-row"><b>${esc(n.title)}</b><div class="err" style="margin-top:8px">${esc(n.error)}</div></div>`;
+    }
+    const s = n.competitor_summary || {};
+    const topKw = (n.top_keywords || []).map(k => esc(k.keyword)).join(', ') || '—';
+    const warn = (n.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join('');
+    return `<div class="idea-row">
+      <span class="rank ${i === 0 ? 'r1' : ''}">#${i + 1} — ${fmt(n.success_score, 1)} / 100</span>
+      &nbsp; <span class="pill ${n.entry_barrier}">${esc(n.entry_barrier)} barrier</span>
+      <button class="ghost" style="float:right" onclick="pbPlanFromNiche('${reportId}', ${i})">Plan this book</button>
+      <h2 style="margin:8px 0 4px">${esc(n.title)}</h2>
+      <p class="muted">${esc(n.subtitle || '')}</p>
+      <p class="muted">Searched as "${esc(n.seed_used)}" · ${fmt(s.total_results)} competing search results ·
+        median reviews ${fmt(s.median_reviews)} · median price ${s.median_price == null ? '—' : '$' + fmt(s.median_price, 2)} ·
+        est. sales/day (top books) ${fmt(s.est_daily_sales_top, 1)}</p>
+      <p class="muted">Top keywords: ${topKw}</p>
+      ${warn}
+    </div>`;
+  }).join('');
+  window.scrollTo({ top: $('nfResults').offsetTop - 10, behavior: 'smooth' });
+}
+
+async function nfLoadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/niche-reports');
+    $('nfRecent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${esc((r.niches || []).map(n => n.title).join(' vs. '))}</td>
+      <td>${r.marketplace}</td><td>${r.depth}</td><td>${r.status}</td><td>${new Date(r.created_at).toLocaleString()}</td>
+      <td>${r.status === 'done' ? `<button class="ghost" onclick="nfOpenReport('${r.id}')">Open</button>` : ''}</td></tr>`).join('') + '</table>' : 'No reports yet.';
+  } catch (e) { $('nfRecent').textContent = e.message; }
+}
+async function nfOpenReport(id) { const r = await api('/api/niche-reports/' + id); if (r.result) nfRender(r.result, id); }
+
+/* ---------- Book Planner ---------- */
+let pbSelectedNicheId = '';
+let pbLastText = '';
+
+async function pbLoadNicheReports() {
+  if (!key) { $('pbNicheSelect').innerHTML = '<option value="">Enter your access key to see reports</option>'; return; }
+  try {
+    const rows = await api('/api/niche-reports');
+    const done = rows.filter(r => r.status === 'done');
+    $('pbNicheSelect').innerHTML = '<option value="">Choose a niche report…</option>' +
+      done.map(r => `<option value="${r.id}">${esc((r.niches || []).map(n => n.title).join(' vs. '))} — ${new Date(r.created_at).toLocaleDateString()}</option>`).join('');
+  } catch (e) { $('pbNicheSelect').innerHTML = `<option value="">${esc(e.message)}</option>`; }
+}
+
+async function pbOnNicheSelect(id) {
+  pbSelectedNicheId = id;
+  if (!id) { $('pbIdeaPicker').innerHTML = ''; return; }
+  const r = await api('/api/niche-reports/' + id);
+  const niches = (r.result && r.result.niches) || [];
+  $('pbIdeaPicker').innerHTML = niches.map((n, i) => {
+    const dis = n.error ? 'disabled' : '';
+    const label = n.error ? `${esc(n.title)} — failed earlier, re-run Niche Finder first` :
+      `${esc(n.title)} — ${fmt(n.success_score, 1)}/100, ${esc(n.entry_barrier)} barrier`;
+    const checked = (i === 0 && !n.error) ? 'checked' : '';
+    return `<label class="pick-row"><input type="radio" name="pbIdea" value="${i}" ${dis} ${checked}> ${label}</label>`;
+  }).join('') || '<p class="muted">No ideas in this report.</p>';
+}
+$('pbNicheSelect').onchange = e => pbOnNicheSelect(e.target.value);
+
+async function pbPlanFromNiche(reportId, idx) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tabpage').forEach(p => p.classList.remove('active'));
+  document.querySelector('.tab-btn[data-tab="plan"]').classList.add('active');
+  $('tab-plan').classList.add('active');
+  if (![...$('pbNicheSelect').options].some(o => o.value === reportId)) { await pbLoadNicheReports(); }
+  $('pbNicheSelect').value = reportId;
+  await pbOnNicheSelect(reportId);
+  const radio = document.querySelector(`#pbIdeaPicker input[value="${idx}"]`);
+  if (radio) radio.checked = true;
+  $('pbRun').click();
+}
+
+$('pbRun').onclick = async () => {
+  $('pbFormErr').classList.add('hidden');
+  if (!key) { showErr($('pbFormErr'), 'Enter your access key first.'); return; }
+  if (!pbSelectedNicheId) { showErr($('pbFormErr'), 'Choose a niche report first.'); return; }
+  const checked = document.querySelector('#pbIdeaPicker input[name=pbIdea]:checked');
+  if (!checked) { showErr($('pbFormErr'), 'Choose an idea to plan.'); return; }
+  const body = { niche_report_id: pbSelectedNicheId, idea_index: parseInt(checked.value, 10),
+                 depth: document.querySelector('input[name=pbDepth]:checked').value };
+  try {
+    $('pbRun').disabled = true;
+    const r = await api('/api/plan-reports', { method: 'POST', body: JSON.stringify(body) });
+    $('pbResults').classList.add('hidden');
+    pbPoll(r.id);
+  } catch (e) { showErr($('pbFormErr'), e.message); $('pbRun').disabled = false; }
+};
+
+async function pbPoll(id) {
+  $('pbProgressCard').classList.remove('hidden');
+  try {
+    const r = await api('/api/plan-reports/' + id);
+    $('pbProgBar').style.width = r.progress + '%';
+    $('pbProgTitle').textContent = r.status === 'queued' ? 'Waiting to start…' : `Planning "${r.title}" (estimated ${r.estimated_minutes} min)`;
+    $('pbProgStage').textContent = r.stage || '';
+    if (r.status === 'done') { $('pbProgressCard').classList.add('hidden'); $('pbRun').disabled = false; pbRender(r.result); pbLoadRecent(); return; }
+    if (r.status === 'failed') { $('pbProgressCard').classList.add('hidden'); $('pbRun').disabled = false; showErr($('pbFormErr'), 'The plan failed: ' + r.error); pbLoadRecent(); return; }
+  } catch (e) { $('pbProgStage').textContent = e.message; }
+  setTimeout(() => pbPoll(id), 2500);
+}
+
+function pbToText(res) {
+  const lines = [res.title];
+  if (res.subtitle) lines.push(res.subtitle);
+  lines.push('', `Success Score: ${res.success_score} / 100 (${res.entry_barrier} entry barrier)`, res.recommendation, '');
+  lines.push(`Seed keyword: ${res.seed_keyword || ''}`);
+  lines.push(`Top keywords: ${(res.top_keywords || []).map(k => k.keyword).join(', ')}`, '');
+  lines.push('Recommended categories:');
+  (res.categories || []).forEach(c => lines.push(`  - ${c.category} (opportunity ${Math.round((c.opportunity || 0) * 100)}, competitiveness ${Math.round((c.competitiveness || 0) * 100)})`));
+  if ((res.warnings || []).length) { lines.push('', 'Warnings:'); res.warnings.forEach(w => lines.push('  - ' + w)); }
+  return lines.join('\n');
+}
+
+function pbRender(res) {
+  $('pbResults').classList.remove('hidden');
+  $('pbTitle').textContent = res.title;
+  $('pbSubtitle').textContent = res.subtitle || '';
+  $('pbReco').textContent = res.recommendation;
+  const score = res.success_score || 0;
+  $('pbScore').textContent = fmt(res.success_score, 1);
+  $('pbScore').className = 'kos ' + (score >= 60 ? 'hi' : score >= 40 ? 'mid' : 'lo');
+  $('pbBarrierPill').textContent = res.entry_barrier + ' barrier';
+  $('pbBarrierPill').className = 'pill ' + res.entry_barrier;
+  $('pbNotes').innerHTML = (res.notes || []).map(n => `<div class="note">${esc(n)}</div>`).join('');
+  $('pbWarnings').innerHTML = (res.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  const ks = res.keyword_stats || {};
+  $('pbKwStats').textContent = `Seed keyword: "${res.seed_keyword || ''}" · ${fmt(ks.keywords_scored)} keywords scored from ${fmt(ks.books_analysed)} competing books`;
+  $('pbTopKeywords').innerHTML = (res.top_keywords || []).map(k => `<span>${esc(k.keyword)} (KOS ${fmt(k.kos, 1)})</span>`).join('') || '<span class="muted">—</span>';
+  const cs = res.competitor_summary || {};
+  $('pbCompSummary').innerHTML = `<p class="muted">${fmt(cs.total_results)} total search results · median price ${cs.median_price == null ? '—' : '$' + fmt(cs.median_price, 2)} ·
+    median reviews ${fmt(cs.median_reviews)} · ${fmt((cs.big_publisher_share || 0) * 100)}% big-publisher share ·
+    ${fmt((cs.new_entrant_share || 0) * 100)}% published in last 6 months · est. sales/day (top books) ${fmt(cs.est_daily_sales_top, 1)}</p>`;
+  $('pbCatIntro').textContent = `${fmt(res.competing_books_checked)} competing books checked for category fit.`;
+  const cls = v => v >= 0.6 ? 'hi' : v >= 0.3 ? 'mid' : 'lo';
+  $('pbCatTable').innerHTML = `<tr><th>Category</th><th class="num">Opportunity</th><th class="num">Competitiveness</th>
+    <th class="num">Fit</th><th class="num">Avg. reviews (top)</th></tr>` +
+    (res.categories || []).map(c => `<tr><td>${esc(c.category)}<br><span class="muted">${esc(c.fit_note)}</span></td>
+      <td class="num kos ${cls(c.opportunity)}">${fmt(c.opportunity * 100)}</td><td class="num">${fmt(c.competitiveness * 100)}</td>
+      <td class="num">${fmt(c.fit)}</td><td class="num">${fmt(c.avg_reviews)}</td></tr>`).join('');
+  pbLastText = pbToText(res);
+  window.scrollTo({ top: $('pbResults').offsetTop - 10, behavior: 'smooth' });
+}
+
+$('pbCopy').onclick = () => {
+  navigator.clipboard.writeText(pbLastText).then(() => {
+    $('pbCopy').textContent = 'Copied'; setTimeout(() => $('pbCopy').textContent = 'Copy plan as text', 1200);
+  });
+};
+
+async function pbLoadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/plan-reports');
+    $('pbRecent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${esc(r.title)}</td><td>${r.marketplace}</td>
+      <td>${r.status}</td><td>${new Date(r.created_at).toLocaleString()}</td>
+      <td>${r.status === 'done' ? `<button class="ghost" onclick="pbOpenReport('${r.id}')">Open</button>` : ''}</td></tr>`).join('') + '</table>' : 'No plans yet.';
+  } catch (e) { $('pbRecent').textContent = e.message; }
+}
+async function pbOpenReport(id) { const r = await api('/api/plan-reports/' + id); if (r.result) pbRender(r.result); }
+
+/* ---------- Pricing Calculator ---------- */
+const PR_SUPPORTED_MARKETS = {
+  ebook: ['US', 'UK', 'CA', 'AU', 'IN'],
+  paperback: ['US', 'UK', 'CA', 'AU'],
+  hardcover: ['US', 'UK'],
+};
+let prSelectedNicheId = '';
+
+function prRefreshMarketplaceOptions() {
+  const mps = window.prAllMarketplaces || [];
+  const fmt = $('prFormat').value;
+  const allowed = PR_SUPPORTED_MARKETS[fmt];
+  const prev = $('prMp').value;
+  $('prMp').innerHTML = mps.filter(m => allowed.includes(m.code))
+    .map(m => `<option value="${m.code}">${esc(m.name)} (${esc(m.domain)})</option>`).join('');
+  if (allowed.includes(prev)) $('prMp').value = prev;
+}
+
+function prUpdateFieldVisibility() {
+  const fmt = $('prFormat').value;
+  const isEbook = fmt === 'ebook';
+  $('prEbookFields').classList.toggle('hidden', !isEbook);
+  $('prRoyaltyOptionWrap').classList.toggle('hidden', !isEbook);
+  $('prPrintFields').classList.toggle('hidden', isEbook);
+  $('prEdWrap').classList.toggle('hidden', fmt !== 'paperback');
+  $('prColorTierWrap').classList.toggle('hidden', $('prInk').value !== 'color');
+  prRefreshMarketplaceOptions();
+}
+$('prFormat').onchange = prUpdateFieldVisibility;
+$('prInk').onchange = prUpdateFieldVisibility;
+prUpdateFieldVisibility();
+
+async function prLoadNicheReports() {
+  if (!key) { $('prNicheSelect').innerHTML = '<option value="">Enter your access key to see reports</option>'; return; }
+  try {
+    const rows = await api('/api/niche-reports');
+    const done = rows.filter(r => r.status === 'done');
+    $('prNicheSelect').innerHTML = '<option value="">None -- just calculate</option>' +
+      done.map(r => `<option value="${r.id}">${esc((r.niches || []).map(n => n.title).join(' vs. '))} — ${new Date(r.created_at).toLocaleDateString()}</option>`).join('');
+  } catch (e) { $('prNicheSelect').innerHTML = `<option value="">${esc(e.message)}</option>`; }
+}
+
+async function prOnNicheSelect(id) {
+  prSelectedNicheId = id;
+  if (!id) { $('prIdeaPicker').innerHTML = ''; return; }
+  const r = await api('/api/niche-reports/' + id);
+  const niches = (r.result && r.result.niches) || [];
+  $('prIdeaPicker').innerHTML = niches.map((n, i) => {
+    const s = n.competitor_summary || {};
+    const dis = n.error || s.median_price == null ? 'disabled' : '';
+    const label = n.error ? `${esc(n.title)} — failed earlier` :
+      s.median_price == null ? `${esc(n.title)} — no competitor price data yet` :
+      `${esc(n.title)} — median competitor price $${fmt(s.median_price, 2)}`;
+    const checked = (i === 0 && !dis) ? 'checked' : '';
+    return `<label class="pick-row"><input type="radio" name="prIdea" value="${i}" ${dis} ${checked}> ${label}</label>`;
+  }).join('') || '<p class="muted">No ideas in this report.</p>';
+}
+$('prNicheSelect').onchange = e => prOnNicheSelect(e.target.value);
+
+$('prRun').onclick = async () => {
+  $('prFormErr').classList.add('hidden');
+  if (!key) { showErr($('prFormErr'), 'Enter your access key first.'); return; }
+  const format = $('prFormat').value;
+  const body = {
+    format, marketplace: $('prMp').value, list_price: parseFloat($('prPrice').value),
+  };
+  if (format === 'ebook') {
+    body.royalty_option = document.querySelector('input[name=prRoyaltyOption]:checked').value;
+    body.file_size_mb = parseFloat($('prFileSize').value) || 0;
+  } else {
+    body.page_count = parseInt($('prPages').value, 10);
+    body.ink_type = $('prInk').value;
+    if (body.ink_type === 'color') body.color_tier = $('prColorTier').value;
+    body.trim_size = $('prTrim').value;
+    if (format === 'paperback') body.expanded_distribution = $('prExpandedDist').checked;
+  }
+  const ideaInput = document.querySelector('input[name=prIdea]:checked');
+  if (prSelectedNicheId && ideaInput) {
+    body.niche_report_id = prSelectedNicheId;
+    body.idea_index = parseInt(ideaInput.value, 10);
+  }
+  try {
+    $('prRun').disabled = true;
+    const r = await api('/api/pricing', { method: 'POST', body: JSON.stringify(body) });
+    prRender(r.result, format);
+    prLoadRecent();
+  } catch (e) { showErr($('prFormErr'), e.message); }
+  $('prRun').disabled = false;
+};
+
+function prRender(res, format) {
+  $('prResults').classList.remove('hidden');
+  $('prResTitle').textContent = `${format[0].toUpperCase()}${format.slice(1)} — ${res.marketplace}`;
+  $('prRoyaltyBig').textContent = (res.currency ? res.currency + ' ' : '$') + fmt(res.royalty_per_sale, 2);
+  $('prOutListPrice').textContent = fmt(res.list_price, 2);
+  if (format === 'ebook') {
+    $('prOutCostLabel').textContent = 'Delivery cost';
+    $('prOutCost').textContent = fmt(res.delivery_cost, 2);
+  } else {
+    $('prOutCostLabel').textContent = 'Printing cost';
+    $('prOutCost').textContent = fmt(res.printing_cost, 2);
+  }
+  $('prOutRate').textContent = Math.round(res.royalty_rate * 100) + '%';
+  $('prOutMin').textContent = res.min_list_price == null ? '—' : fmt(res.min_list_price, 2);
+  $('prOutMax').textContent = res.max_list_price == null ? '—' : fmt(res.max_list_price, 2);
+  if (res.market_median_price != null) {
+    $('prMedianBox').classList.remove('hidden');
+    $('prOutMedian').textContent = fmt(res.market_median_price, 2) + ' (royalty there: ' + fmt(res.royalty_at_market_median, 2) + ')';
+  } else {
+    $('prMedianBox').classList.add('hidden');
+  }
+  $('prSuggestedRange').innerHTML = res.suggested_price_range ?
+    `<div class="note">Suggested starting range: $${fmt(res.suggested_price_range.low, 2)} – $${fmt(res.suggested_price_range.high, 2)}
+      (between your minimum viable price and this niche's median competitor price).</div>` : '';
+  $('prWarnings').innerHTML = (res.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  window.scrollTo({ top: $('prResults').offsetTop - 10, behavior: 'smooth' });
+}
+
+async function prLoadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/pricing');
+    $('prRecent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${esc(r.format)}</td><td>${r.marketplace}</td>
+      <td>${r.list_price == null ? '—' : '$' + fmt(r.list_price, 2)}</td><td>${new Date(r.created_at).toLocaleString()}</td>
+      <td><button class="ghost" onclick="prOpenCalc('${r.id}')">Open</button></td></tr>`).join('') + '</table>' : 'No calculations yet.';
+  } catch (e) { $('prRecent').textContent = e.message; }
+}
+async function prOpenCalc(id) {
+  const r = await api('/api/pricing/' + id);
+  if (r.result) {
+    $('prFormat').value = r.format; prUpdateFieldVisibility();
+    prRender(r.result, r.format);
+  }
+}
+
+/* ---------- Title Builder ---------- */
+async function tbLoadReports() {
+  if (!key) { $('tbReportSelect').innerHTML = '<option value="">Enter your access key to see reports</option>'; return; }
+  try {
+    const rows = await api('/api/keyword-reports');
+    const done = rows.filter(r => r.status === 'done');
+    $('tbReportSelect').innerHTML = done.length
+      ? done.map(r => `<option value="${r.id}">${esc(r.title)} — ${r.marketplace} — ${new Date(r.created_at).toLocaleDateString()}</option>`).join('')
+      : '<option value="">No finished Keyword Research reports yet</option>';
+  } catch (e) { $('tbReportSelect').innerHTML = `<option value="">${esc(e.message)}</option>`; }
+}
+
+$('tbRun').onclick = async () => {
+  $('tbFormErr').classList.add('hidden');
+  if (!key) { showErr($('tbFormErr'), 'Enter your access key first.'); return; }
+  const keywordReportId = $('tbReportSelect').value;
+  if (!keywordReportId) { showErr($('tbFormErr'), 'Pick a finished Keyword Research report first.'); return; }
+  const body = { keyword_report_id: keywordReportId, max_candidates: parseInt($('tbMaxCandidates').value, 10) || 10 };
+  try {
+    $('tbRun').disabled = true;
+    const r = await api('/api/titles', { method: 'POST', body: JSON.stringify(body) });
+    tbRender(r);
+    tbLoadRecent();
+  } catch (e) { showErr($('tbFormErr'), e.message); }
+  $('tbRun').disabled = false;
+};
+
+function tbRender(build) {
+  const res = build.result || {};
+  $('tbResults').classList.remove('hidden');
+  const src = res.source || {};
+  $('tbResTitle').textContent = `Title candidates — "${src.book_title || ''}"`;
+  $('tbNotes').innerHTML = (res.notes || []).map(n => `<div class="note">${esc(n)}</div>`).join('');
+  const cands = res.candidates || [];
+  $('tbCandidates').innerHTML = cands.length ? cands.map(c => {
+    const comp = c.compliance || {};
+    const pill = comp.passed ? '<span class="pill pass">Compliant</span>' : '<span class="pill fail">Needs changes</span>';
+    const violations = (comp.violations || []).length
+      ? '<ul class="violations">' + comp.violations.map(v => `<li>${esc(v)}</li>`).join('') + '</ul>' : '';
+    const warnings = (comp.warnings || []).length
+      ? '<ul class="warnings">' + comp.warnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>' : '';
+    return `<div class="cand">
+      <div class="cand-title">${esc(c.title)}</div>
+      ${c.subtitle ? `<div class="cand-subtitle">${esc(c.subtitle)}</div>` : ''}
+      <div class="cand-meta">${pill} &nbsp; ${comp.char_count ?? 0}/200 characters &nbsp; · &nbsp; keyword strength ${fmt(c.keyword_strength, 1)}
+        &nbsp; · &nbsp; based on "${esc(c.based_on_keyword)}"</div>
+      ${violations}${warnings}
+    </div>`;
+  }).join('') : '<p class="muted">No candidates generated.</p>';
+  window.scrollTo({ top: $('tbResults').offsetTop - 10, behavior: 'smooth' });
+}
+
+async function tbLoadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/titles');
+    $('tbRecent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${r.candidates} candidate(s)</td>
+      <td>${new Date(r.created_at).toLocaleString()}</td>
+      <td><button class="ghost" onclick="tbOpenBuild('${r.id}')">Open</button></td></tr>`).join('') + '</table>' : 'No title builds yet.';
+  } catch (e) { $('tbRecent').textContent = e.message; }
+}
+async function tbOpenBuild(id) {
+  const r = await api('/api/titles/' + id);
+  tbRender(r);
+}
+
+/* ---------- Listing Builder ---------- */
+async function llLoadReports() {
+  if (!key) { $('llReportSelect').innerHTML = '<option value="">Enter your access key to see reports</option>'; return; }
+  try {
+    const rows = await api('/api/keyword-reports');
+    const done = rows.filter(r => r.status === 'done');
+    $('llReportSelect').innerHTML = done.length
+      ? done.map(r => `<option value="${r.id}">${esc(r.title)} — ${r.marketplace} — ${new Date(r.created_at).toLocaleDateString()}</option>`).join('')
+      : '<option value="">No finished Keyword Research reports yet</option>';
+  } catch (e) { $('llReportSelect').innerHTML = `<option value="">${esc(e.message)}</option>`; }
+}
+
+async function llLoadTitleBuilds() {
+  if (!key) { $('llTitleBuildSelect').innerHTML = '<option value="">None -- use the book\'s own title/subtitle</option>'; return; }
+  try {
+    const rows = await api('/api/titles');
+    $('llTitleBuildSelect').innerHTML = '<option value="">None -- use the book\'s own title/subtitle</option>' +
+      rows.map(r => `<option value="${r.id}">${r.candidates} candidate(s) — ${new Date(r.created_at).toLocaleString()}</option>`).join('');
+  } catch (e) { /* leave the default option in place */ }
+}
+
+async function llLoadCategoryReports() {
+  if (!key) { $('llCategorySelect').innerHTML = '<option value="">None -- categories will be left empty</option>'; return; }
+  try {
+    const rows = await api('/api/category-reports');
+    const done = rows.filter(r => r.status === 'done');
+    $('llCategorySelect').innerHTML = '<option value="">None -- categories will be left empty</option>' +
+      done.map(r => `<option value="${r.id}">${esc(r.title)} — ${r.marketplace} — ${new Date(r.created_at).toLocaleDateString()}</option>`).join('');
+  } catch (e) { /* leave the default option in place */ }
+}
+
+$('llRun').onclick = async () => {
+  $('llFormErr').classList.add('hidden');
+  if (!key) { showErr($('llFormErr'), 'Enter your access key first.'); return; }
+  const keywordReportId = $('llReportSelect').value;
+  if (!keywordReportId) { showErr($('llFormErr'), 'Pick a finished Keyword Research report first.'); return; }
+  const body = {
+    keyword_report_id: keywordReportId,
+    title_build_id: $('llTitleBuildSelect').value || null,
+    category_report_id: $('llCategorySelect').value || null,
+    copy_mode: $('llCopyMode').value,
+    max_bullets: parseInt($('llMaxBullets').value, 10) || 5,
+  };
+  try {
+    $('llRun').disabled = true;
+    const r = await api('/api/listings', { method: 'POST', body: JSON.stringify(body) });
+    llRender(r);
+    llLoadRecent();
+  } catch (e) { showErr($('llFormErr'), e.message); }
+  $('llRun').disabled = false;
+};
+
+function llRender(build) {
+  const res = build.result || {};
+  $('llResults').classList.remove('hidden');
+  $('llResTitle').textContent = `Listing — "${res.title || ''}"`;
+  $('llNotes').innerHTML = (res.notes || []).map(n => `<div class="note">${esc(n)}</div>`).join('');
+  $('llTitleBlock').innerHTML = `<div class="cand-title">${esc(res.title || '')}</div>` +
+    (res.subtitle ? `<div class="cand-subtitle">${esc(res.subtitle)}</div>` : '');
+
+  const bullets = res.bullet_points || [];
+  $('llBullets').innerHTML = bullets.length
+    ? '<ul>' + bullets.map(b => `<li>${esc(b)}</li>`).join('') + '</ul>'
+    : '<p class="muted">No bullet points generated.</p>';
+
+  const dc = res.description_compliance || {};
+  const descPill = dc.passed ? '<span class="pill pass">Compliant</span>' : '<span class="pill fail">Needs changes</span>';
+  const descViolations = (dc.violations || []).length
+    ? '<ul class="violations">' + dc.violations.map(v => `<li>${esc(v)}</li>`).join('') + '</ul>' : '';
+  const descWarnings = (dc.warnings || []).length
+    ? '<ul class="warnings">' + dc.warnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>' : '';
+  $('llDescCompliance').innerHTML = `<div class="cand-meta">${descPill} &nbsp; ${dc.char_count ?? 0}/4000 characters</div>${descViolations}${descWarnings}`;
+  $('llDescPreview').innerHTML = res.description_html || '';
+  $('llDescRaw').textContent = res.description_html || '';
+
+  const bks = res.backend_keywords || [];
+  $('llBackendKeywords').innerHTML = bks.length ? bks.map(k => {
+    const comp = k.compliance || {};
+    const pill = comp.passed ? '<span class="pill pass">OK</span>' : '<span class="pill fail">Needs changes</span>';
+    const violations = (comp.violations || []).length
+      ? '<ul class="violations">' + comp.violations.map(v => `<li>${esc(v)}</li>`).join('') + '</ul>' : '';
+    return `<div class="bk-item"><span class="bk-kw">${esc(k.keyword)}</span>${pill}</div>${violations}`;
+  }).join('') : '<p class="muted">No backend keywords generated.</p>';
+
+  const cats = res.categories || [];
+  $('llCategories').innerHTML = cats.length
+    ? cats.map(c => `<div class="cat-item">${esc(c.category)} <span class="cand-meta">(fit ${c.fit}, opportunity ${fmt(c.opportunity, 2)})</span></div>`).join('')
+    : '<p class="muted">No category report selected -- pick one above to get category recommendations.</p>';
+
+  window.scrollTo({ top: $('llResults').offsetTop - 10, behavior: 'smooth' });
+}
+
+async function llLoadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/listings');
+    $('llRecent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${r.copy_mode}</td>
+      <td>${r.backend_keywords} keyword(s)</td>
+      <td>${new Date(r.created_at).toLocaleString()}</td>
+      <td><button class="ghost" onclick="llOpenBuild('${r.id}')">Open</button></td></tr>`).join('') + '</table>' : 'No listing builds yet.';
+  } catch (e) { $('llRecent').textContent = e.message; }
+}
+async function llOpenBuild(id) {
+  const r = await api('/api/listings/' + id);
+  llRender(r);
+}
+
+document.querySelectorAll('input[name="ccMode"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    const useText = document.querySelector('input[name="ccMode"]:checked').value === 'text';
+    $('ccListingPicker').classList.toggle('hidden', useText);
+    $('ccTextPicker').classList.toggle('hidden', !useText);
+  });
+});
+
+async function ccLoadListingBuilds() {
+  if (!key) { $('ccListingSelect').innerHTML = '<option value="">Enter your access key to see results</option>'; return; }
+  try {
+    const rows = await api('/api/listings');
+    $('ccListingSelect').innerHTML = rows.length
+      ? rows.map(r => `<option value="${r.id}">${r.copy_mode} — ${r.backend_keywords} keyword(s) — ${new Date(r.created_at).toLocaleString()}</option>`).join('')
+      : '<option value="">No finished Listing Builder results yet -- build one first, or paste text instead</option>';
+  } catch (e) { $('ccListingSelect').innerHTML = `<option value="">${esc(e.message)}</option>`; }
+}
+
+$('ccRun').onclick = async () => {
+  $('ccFormErr').classList.add('hidden');
+  if (!key) { showErr($('ccFormErr'), 'Enter your access key first.'); return; }
+  const useText = document.querySelector('input[name="ccMode"]:checked').value === 'text';
+  const body = {};
+  if (useText) {
+    const text = $('ccRawText').value.trim();
+    if (!text) { showErr($('ccFormErr'), 'Paste some text to check first.'); return; }
+    body.raw_text = text;
+  } else {
+    const listingBuildId = $('ccListingSelect').value;
+    if (!listingBuildId) { showErr($('ccFormErr'), 'Pick a finished Listing Builder result first.'); return; }
+    body.listing_build_id = listingBuildId;
+  }
+  try {
+    $('ccRun').disabled = true;
+    const r = await api('/api/compliance', { method: 'POST', body: JSON.stringify(body) });
+    ccRender(r);
+    ccLoadRecent();
+  } catch (e) { showErr($('ccFormErr'), e.message); }
+  $('ccRun').disabled = false;
+};
+
+function ccRender(check) {
+  const res = check.result || {};
+  $('ccResults').classList.remove('hidden');
+  $('ccOverall').innerHTML = res.passed
+    ? '<span class="pill pass">Overall: looks compliant</span>'
+    : '<span class="pill fail">Overall: needs changes before publishing</span>';
+  const sections = res.sections || [];
+  $('ccSections').innerHTML = sections.map(s => {
+    const pill = s.passed ? '<span class="pill pass">OK</span>' : '<span class="pill fail">Needs changes</span>';
+    const violations = (s.violations || []).length
+      ? '<ul class="violations">' + s.violations.map(v => `<li>${esc(v)}</li>`).join('') + '</ul>' : '';
+    const warnings = (s.warnings || []).length
+      ? '<ul class="warnings">' + s.warnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>' : '';
+    return `<div class="cc-section"><h4>${esc(s.section)} ${pill}</h4>${violations}${warnings}</div>`;
+  }).join('');
+  window.scrollTo({ top: $('ccResults').offsetTop - 10, behavior: 'smooth' });
+}
+
+async function ccLoadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/compliance');
+    $('ccRecent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${esc(r.source)}</td>
+      <td>${r.passed ? '<span class="pill pass">Pass</span>' : '<span class="pill fail">Fail</span>'}</td>
+      <td>${new Date(r.created_at).toLocaleString()}</td>
+      <td><button class="ghost" onclick="ccOpenCheck('${r.id}')">Open</button></td></tr>`).join('') + '</table>' : 'No compliance checks yet.';
+  } catch (e) { $('ccRecent').textContent = e.message; }
+}
+async function ccOpenCheck(id) {
+  const r = await api('/api/compliance/' + id);
+  ccRender(r);
+}
+
+/* ---------- Rank Tracker ---------- */
+function rtAddKeywordRow(value = '') {
+  const rows = document.querySelectorAll('#rtKeywords .idea-row');
+  if (rows.length >= 20) return;
+  const div = document.createElement('div');
+  div.className = 'idea-row';
+  div.innerHTML = `<button class="ghost rm" type="button">Remove</button>
+    <label>Keyword</label>
+    <input class="rtKeyword" placeholder="e.g. gardening for beginners" value="${esc(value)}">`;
+  div.querySelector('.rm').onclick = () => div.remove();
+  $('rtKeywords').appendChild(div);
+}
+$('rtAddKeyword').onclick = () => rtAddKeywordRow();
+rtAddKeywordRow();
+
+$('rtAdd').onclick = async () => {
+  $('rtFormErr').classList.add('hidden');
+  if (!key) { showErr($('rtFormErr'), 'Enter your access key first.'); return; }
+  const asin = $('rtAsin').value.trim();
+  if (!asin) { showErr($('rtFormErr'), 'Enter an ASIN first.'); return; }
+  const keywords = Array.from(document.querySelectorAll('#rtKeywords .rtKeyword'))
+    .map(i => i.value.trim()).filter(Boolean);
+  const body = { asin, mp: $('rtMp').value, label: $('rtLabel').value.trim() || null, keywords };
+  try {
+    $('rtAdd').disabled = true;
+    await api('/api/tracked-books', { method: 'POST', body: JSON.stringify(body) });
+    $('rtAsin').value = ''; $('rtLabel').value = '';
+    $('rtKeywords').innerHTML = ''; rtAddKeywordRow();
+    rtLoadWatchlist();
+  } catch (e) { showErr($('rtFormErr'), e.message); }
+  $('rtAdd').disabled = false;
+};
+
+async function rtLoadWatchlist() {
+  if (!key) { $('rtWatchlist').textContent = 'Enter your access key to see your watchlist.'; return; }
+  try {
+    const rows = await api('/api/tracked-books');
+    $('rtWatchlist').innerHTML = rows.length ? '<table><tr><th>Book</th><th>BSR</th><th>Price</th>'
+      + '<th>Rating</th><th>Keywords</th><th>Last tracked</th><th></th></tr>' + rows.map(r => `<tr>
+        <td>${esc(r.label || r.title || r.asin)}<div class="muted">${esc(r.asin)} (${esc(r.marketplace)})</div></td>
+        <td>${fmt(r.bsr)}</td>
+        <td>${r.price != null ? '$' + fmt(r.price, 2) : '—'}</td>
+        <td>${r.rating != null ? fmt(r.rating, 1) : '—'} (${fmt(r.review_count)})</td>
+        <td>${r.keywords.length ? esc(r.keywords.join(', ')) : '<span class="muted">none</span>'}</td>
+        <td>${r.last_tracked_at ? new Date(r.last_tracked_at).toLocaleString() : 'never'}</td>
+        <td>
+          <button class="ghost" onclick="rtRun('${esc(r.asin)}','${esc(r.marketplace)}')">Track now</button>
+          <button class="ghost" onclick="rtShowHistory('${esc(r.asin)}','${esc(r.marketplace)}')">History</button>
+          <button class="ghost" onclick="rtRemove('${esc(r.asin)}','${esc(r.marketplace)}')">Remove</button>
+        </td></tr>`).join('') + '</table>' : 'Nothing on your watchlist yet -- add a book above.';
+  } catch (e) { $('rtWatchlist').textContent = e.message; }
+}
+
+async function rtRun(asin, mp) {
+  try {
+    await api(`/api/tracked-books/${encodeURIComponent(asin)}/run?mp=${encodeURIComponent(mp)}`, { method: 'POST' });
+    rtLoadWatchlist();
+  } catch (e) { alert(e.message); }
+}
+
+async function rtRemove(asin, mp) {
+  if (!confirm(`Remove ${asin} (${mp}) from the watchlist?`)) return;
+  try {
+    await api(`/api/tracked-books/${encodeURIComponent(asin)}?mp=${encodeURIComponent(mp)}`, { method: 'DELETE' });
+    rtLoadWatchlist();
+  } catch (e) { alert(e.message); }
+}
+
+async function rtShowHistory(asin, mp) {
+  try {
+    const h = await api(`/api/tracked-books/${encodeURIComponent(asin)}/history?mp=${encodeURIComponent(mp)}&days=90`);
+    $('rtHistoryCard').classList.remove('hidden');
+    $('rtHistoryTitle').textContent = `History — ${asin} (${mp})`;
+    const bsrRows = h.bsr_history.map(p => `<tr><td>${new Date(p.captured_at).toLocaleDateString()}</td>
+      <td>${fmt(p.bsr)}</td><td>${p.price != null ? '$' + fmt(p.price, 2) : '—'}</td>
+      <td>${p.rating != null ? fmt(p.rating, 1) : '—'} (${fmt(p.review_count)})</td></tr>`).join('');
+    const bsrTable = h.bsr_history.length
+      ? `<table><tr><th>Date</th><th>BSR</th><th>Price</th><th>Rating</th></tr>${bsrRows}</table>`
+      : '<p class="muted">No BSR snapshots yet -- run "Track now" to capture the first one.</p>';
+    const kwEntries = Object.entries(h.keyword_history);
+    const kwSections = kwEntries.length ? kwEntries.map(([kw, points]) => {
+      const rows = points.map(p => `<tr><td>${new Date(p.captured_at).toLocaleDateString()}</td>
+        <td>${p.position != null ? '#' + p.position : 'not on page 1'}${p.sponsored ? ' (sponsored slot)' : ''}</td>
+        <td>${fmt(p.total_results)}</td></tr>`).join('');
+      return `<h3 style="margin-top:16px">"${esc(kw)}"</h3><table><tr><th>Date</th><th>Position</th><th>Total results</th></tr>${rows}</table>`;
+    }).join('') : '<p class="muted">No keyword-rank history yet -- add keywords and run "Track now".</p>';
+    $('rtHistoryBody').innerHTML = `<h3>BSR / price / reviews</h3>${bsrTable}${kwSections}`;
+    window.scrollTo({ top: $('rtHistoryCard').offsetTop - 10, behavior: 'smooth' });
+  } catch (e) { alert(e.message); }
+}
+
+/* ---------- Launch Planner ---------- */
+$('lpRun').onclick = async () => {
+  $('lpFormErr').classList.add('hidden');
+  if (!key) { showErr($('lpFormErr'), 'Enter your access key first.'); return; }
+  const title = $('lpTitle').value.trim();
+  if (!title) { showErr($('lpFormErr'), 'Enter a book title first.'); return; }
+  const format = $('lpFormat').value;
+  const body = {
+    title, subtitle: $('lpSubtitle').value, category: $('lpCategory').value || null,
+    marketplace: $('lpMp').value, format, list_price: parseFloat($('lpPrice').value),
+    launch_date: $('lpLaunchDate').value || null,
+    royalty_option: document.querySelector('input[name=lpRoyaltyOption]:checked').value,
+    page_count: format === 'ebook' ? null : (parseInt($('lpPages').value, 10) || null),
+    ink_type: $('lpInk').value, color_tier: $('lpColorTier').value || null,
+    trim_size: $('lpTrim').value, expanded_distribution: $('lpExpandedDist').checked,
+  };
+  try {
+    $('lpRun').disabled = true;
+    const r = await api('/api/launch-plans', { method: 'POST', body: JSON.stringify(body) });
+    lpRender(r);
+    lpLoadRecent();
+  } catch (e) { showErr($('lpFormErr'), e.message); }
+  $('lpRun').disabled = false;
+};
+
+function lpRender(row) {
+  const res = row.result || {};
+  $('lpResults').classList.remove('hidden');
+  $('lpResTitle').textContent = `Launch plan — "${res.title || ''}" (launch ${res.launch_date || ''})`;
+  $('lpNotes').innerHTML = (res.notes || []).map(n => `<div class="note">${esc(n)}</div>`).join('');
+  const checklist = res.checklist || [];
+  $('lpChecklist').innerHTML = checklist.length ? '<table><tr><th>Date</th><th>Day</th><th>Phase</th><th>Task</th></tr>' +
+    checklist.map(i => `<tr><td>${esc(i.date)}</td><td>${esc(i.day)}</td><td>${esc(i.phase)}</td><td>${esc(i.task)}</td></tr>`).join('') +
+    '</table>' : '<p class="muted">No checklist generated.</p>';
+  const sched = (res.pricing_schedule || {}).schedule || [];
+  $('lpSchedule').innerHTML = sched.length ? '<table><tr><th>From</th><th>To</th><th>Label</th><th>List price</th><th>Royalty/sale</th></tr>' +
+    sched.map(p => `<tr><td>${esc(p.from_date)}</td><td>${p.to_date ? esc(p.to_date) : 'onward'}</td><td>${esc(p.label)}</td>
+      <td>$${fmt(p.list_price, 2)}</td><td>${p.royalty_per_sale != null ? '$' + fmt(p.royalty_per_sale, 2) : '—'}</td></tr>`).join('') +
+    '</table>' : '<p class="muted">No pricing schedule generated.</p>';
+  window.scrollTo({ top: $('lpResults').offsetTop - 10, behavior: 'smooth' });
+}
+
+async function lpLoadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/launch-plans');
+    $('lpRecent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${esc(r.title)}</td>
+      <td>${esc(r.marketplace)}</td><td>launch ${esc(r.launch_date || '')}</td>
+      <td>${new Date(r.created_at).toLocaleString()}</td>
+      <td><button class="ghost" onclick="lpOpen('${r.id}')">Open</button></td></tr>`).join('') + '</table>' : 'No launch plans yet.';
+  } catch (e) { $('lpRecent').textContent = e.message; }
+}
+async function lpOpen(id) {
+  const r = await api('/api/launch-plans/' + id);
+  lpRender(r);
+}
+
+/* ---------- Ads Export ---------- */
+async function aeLoadReports() {
+  if (!key) { $('aeReportSelect').innerHTML = '<option value="">Enter your access key to see reports</option>'; return; }
+  try {
+    const rows = await api('/api/keyword-reports');
+    const done = rows.filter(r => r.status === 'done');
+    $('aeReportSelect').innerHTML = done.length
+      ? done.map(r => `<option value="${r.id}">${esc(r.title)} — ${r.marketplace} — ${new Date(r.created_at).toLocaleDateString()}</option>`).join('')
+      : '<option value="">No finished Keyword Research reports yet</option>';
+  } catch (e) { $('aeReportSelect').innerHTML = `<option value="">${esc(e.message)}</option>`; }
+}
+
+$('aeRun').onclick = async () => {
+  $('aeFormErr').classList.add('hidden');
+  if (!key) { showErr($('aeFormErr'), 'Enter your access key first.'); return; }
+  const keywordReportId = $('aeReportSelect').value;
+  if (!keywordReportId) { showErr($('aeFormErr'), 'Pick a finished Keyword Research report first.'); return; }
+  const body = {
+    keyword_report_id: keywordReportId, campaign_name: $('aeCampaignName').value || null,
+    daily_budget: parseFloat($('aeDailyBudget').value), sku_or_asin: $('aeSku').value || null,
+    max_keywords: parseInt($('aeMaxKeywords').value, 10) || 25,
+  };
+  try {
+    $('aeRun').disabled = true;
+    const r = await api('/api/ads-exports', { method: 'POST', body: JSON.stringify(body) });
+    aeRender(r);
+    aeLoadRecent();
+  } catch (e) { showErr($('aeFormErr'), e.message); }
+  $('aeRun').disabled = false;
+};
+
+function aeRender(row) {
+  const res = row.result || {};
+  $('aeResults').classList.remove('hidden');
+  $('aeResTitle').textContent = `Bulksheet ready — "${res.campaign_name || ''}"`;
+  $('aeNotes').innerHTML = (res.notes || []).map(n => `<div class="note">${esc(n)}</div>`).join('');
+  $('aeSummary').textContent = `${fmt(res.keyword_count)} keyword(s), ${fmt(res.row_count)} row(s), daily budget $${fmt(res.daily_budget, 2)}`;
+  $('aeDownloadLink').href = `/api/ads-exports/${row.id}/csv?X-API-Key=${encodeURIComponent(key)}`;
+  $('aeDownloadLink').setAttribute('download', `ads-export-${row.id}.csv`);
+  $('aeDownloadLink').onclick = async (ev) => {
+    ev.preventDefault();
+    try {
+      const resp = await fetch(`/api/ads-exports/${row.id}/csv`, { headers: { 'X-API-Key': key } });
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `ads-export-${row.id}.csv`; document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) { alert(e.message); }
+  };
+  const preview = res.preview_rows || [];
+  const cols = ['Entity', 'Operation', 'Campaign Name', 'Ad Group Name', 'Keyword Text', 'Match Type', 'Bid', 'Daily Budget', 'SKU/ASIN', 'State'];
+  $('aePreview').innerHTML = preview.length ? '<table><tr>' + cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr>' +
+    preview.map(r => '<tr>' + cols.map(c => `<td>${esc(r[c] ?? '')}</td>`).join('') + '</tr>').join('') + '</table>' :
+    '<p class="muted">No rows to preview.</p>';
+  window.scrollTo({ top: $('aeResults').offsetTop - 10, behavior: 'smooth' });
+}
+
+async function aeLoadRecent() {
+  if (!key) return;
+  try {
+    const rows = await api('/api/ads-exports');
+    $('aeRecent').innerHTML = rows.length ? '<table>' + rows.map(r => `<tr><td>${esc(r.campaign_name)}</td>
+      <td>${fmt(r.keyword_count)} keyword(s)</td>
+      <td>${new Date(r.created_at).toLocaleString()}</td>
+      <td><button class="ghost" onclick="aeOpen('${r.id}')">Open</button></td></tr>`).join('') + '</table>' : 'No exports yet.';
+  } catch (e) { $('aeRecent').textContent = e.message; }
+}
+async function aeOpen(id) {
+  const r = await api('/api/ads-exports/' + id);
+  aeRender(r);
+}
+
+</script>
+</body>
+</html>
