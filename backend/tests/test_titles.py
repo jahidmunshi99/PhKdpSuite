@@ -183,3 +183,49 @@ def test_create_title_build_respects_max_candidates():
     _make_done_report(report_id="kr-2")
     row = reports.create_title_build("kr-2", max_candidates=2)
     assert len(row.result["candidates"]) <= 2
+
+
+# ---------- ai_assisted copy mode ----------
+
+def test_pipeline_rejects_ai_assisted_mode_without_config():
+    with pytest.raises(ValueError, match="needs a provider configured"):
+        titles_pipeline.generate({"keywords": _keywords()}, copy_mode="ai_assisted")
+
+
+def test_pipeline_ai_assisted_mode_uses_the_configured_provider(monkeypatch):
+    def fake_generate_text(system, prompt, *, provider, api_key, model, ollama_base_url, timeout=45.0):
+        assert provider == "anthropic"
+        assert api_key == "test-key"
+        return (
+            '[{"title": "Vegetable Gardening for Beginners", "subtitle": "A Simple Guide"}, '
+            '{"title": "Raised Bed Gardening", "subtitle": ""}]'
+        )
+
+    monkeypatch.setattr(titles_pipeline, "generate_text", fake_generate_text)
+    result = titles_pipeline.generate(
+        {"keywords": _keywords()}, copy_mode="ai_assisted",
+        ai_config={"provider": "anthropic", "api_key": "test-key", "model": None},
+    )
+    titles = {c["title"] for c in result["candidates"]}
+    assert "Vegetable Gardening for Beginners" in titles
+    assert "Raised Bed Gardening" in titles
+    for c in result["candidates"]:
+        assert "compliance" in c
+
+
+def test_pipeline_ai_assisted_mode_raises_on_bad_json(monkeypatch):
+    def fake_generate_text(system, prompt, *, provider, api_key, model, ollama_base_url, timeout=45.0):
+        return "not json at all"
+
+    monkeypatch.setattr(titles_pipeline, "generate_text", fake_generate_text)
+    with pytest.raises(titles_pipeline.AIError):
+        titles_pipeline.generate(
+            {"keywords": _keywords()}, copy_mode="ai_assisted",
+            ai_config={"provider": "anthropic", "api_key": "test-key", "model": None},
+        )
+
+
+def test_create_title_build_rejects_ai_assisted_mode_without_config():
+    _make_done_report(report_id="kr-3")
+    with pytest.raises(ValueError, match="needs a provider configured"):
+        reports.create_title_build("kr-3", copy_mode="ai_assisted")

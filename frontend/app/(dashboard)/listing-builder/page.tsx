@@ -6,9 +6,11 @@ import {
   PrimaryButton,
   ErrorBanner,
   SelectField,
+  SegmentedToggle,
   RecentList,
   ComplianceBlock,
   NotesList,
+  Pill,
 } from "@/components/ui";
 import { useSyncResource } from "@/lib/hooks";
 import type {
@@ -17,6 +19,7 @@ import type {
   KeywordReportSummary,
   TitleBuildSummary,
   CategoryReportSummary,
+  AISettingsPublic,
 } from "@/lib/types";
 
 export default function ListingBuilderPage() {
@@ -31,6 +34,8 @@ export default function ListingBuilderPage() {
   const [keywordReportId, setKeywordReportId] = useState("");
   const [titleBuildId, setTitleBuildId] = useState("");
   const [categoryReportId, setCategoryReportId] = useState("");
+  const [copyMode, setCopyMode] = useState<"rule_based" | "ai_assisted">("rule_based");
+  const [aiSettings, setAiSettings] = useState<AISettingsPublic | null>(null);
 
   useEffect(() => {
     fetch("/api/keyword-reports")
@@ -42,7 +47,13 @@ export default function ListingBuilderPage() {
     fetch("/api/backend/category-reports")
       .then((r) => r.json())
       .then((data) => Array.isArray(data) && setCategoryReports(data.filter((r: CategoryReportSummary) => r.status === "done")));
+    fetch("/api/backend/ai-settings")
+      .then((r) => r.json())
+      .then((data) => setAiSettings(data))
+      .catch(() => setAiSettings(null));
   }, []);
+
+  const aiConfigured = Boolean(aiSettings?.provider && aiSettings.api_key_set) || aiSettings?.provider === "ollama";
 
   async function handleCreate() {
     if (!keywordReportId) return;
@@ -50,7 +61,7 @@ export default function ListingBuilderPage() {
       keyword_report_id: keywordReportId,
       title_build_id: titleBuildId || null,
       category_report_id: categoryReportId || null,
-      copy_mode: "rule_based",
+      copy_mode: copyMode,
       max_bullets: 5,
     });
   }
@@ -95,9 +106,26 @@ export default function ListingBuilderPage() {
                 ...categoryReports.map((r) => ({ value: r.id, label: r.title })),
               ]}
             />
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sub font-medium text-[13px]">Copy mode</span>
+              <SegmentedToggle
+                value={copyMode}
+                onChange={setCopyMode}
+                options={[
+                  { value: "rule_based", label: "Rule-based" },
+                  { value: "ai_assisted", label: "AI-assisted" },
+                ]}
+              />
+            </div>
             <PrimaryButton onClick={handleCreate} disabled={creating || !keywordReportId}>
               {creating ? "Building…" : "Build listing"}
             </PrimaryButton>
+          </div>
+        )}
+        {copyMode === "ai_assisted" && !aiConfigured && (
+          <div className="mt-3 text-sub text-[13px]">
+            No AI provider is configured yet — set one up in Settings → AI integration, or build
+            with Rule-based for now.
           </div>
         )}
         {formError && (
@@ -122,6 +150,11 @@ export default function ListingBuilderPage() {
       {result && (
         <>
           <Panel title={`${result.title}${result.subtitle ? ` — ${result.subtitle}` : ""}`}>
+            <div className="mb-2">
+              <Pill color={result.copy_mode === "ai_assisted" ? "warn" : "good"}>
+                {result.copy_mode === "ai_assisted" ? "AI-assisted" : "rule-based"}
+              </Pill>
+            </div>
             <div className="flex flex-col gap-1.5">
               {result.bullet_points.map((b, i) => (
                 <div key={i} className="text-sm">

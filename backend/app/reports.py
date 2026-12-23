@@ -3,6 +3,7 @@ import uuid
 from datetime import date
 
 from app.ads import pipeline as ads_pipeline
+from app.ai import settings_store as ai_settings_store
 from app.categories import pipeline as category_pipeline
 from app.compliance import audit as compliance_audit
 from app.competitors import pipeline as competitor_pipeline
@@ -389,7 +390,18 @@ def pricing_calculation_dict(r: PricingCalculation) -> dict:
 
 # ---------- Title Builder ----------
 
-def create_title_build(keyword_report_id: str, max_candidates: int = 10) -> TitleBuild:
+def _ai_config_for_generation() -> dict | None:
+    """The currently-saved AI provider config (including the raw API key), for passing into
+    titles_pipeline.generate()/listings_pipeline.generate()'s ai_assisted mode. Returns None if
+    no provider has been configured yet -- the pipelines treat that as "not configured"."""
+    secret = ai_settings_store.get_secret()
+    if not secret.get("provider"):
+        return None
+    return secret
+
+
+def create_title_build(keyword_report_id: str, max_candidates: int = 10,
+                        copy_mode: str = "rule_based") -> TitleBuild:
     with session_scope() as s:
         kr = s.get(KeywordReport, keyword_report_id)
         if kr is None:
@@ -399,10 +411,16 @@ def create_title_build(keyword_report_id: str, max_candidates: int = 10) -> Titl
         report_result = kr.result or {}
         book_title, book_subtitle = kr.title, kr.subtitle
 
-    # Input problems (no scored keywords on the report, bad max_candidates) raise here --
-    # same upfront-validation pattern as the other create_* functions -- rather than being
-    # stored as a "failed" row, since nothing was actually generated.
-    result = titles_pipeline.generate(report_result, max_candidates=max_candidates)
+    # Input problems (no scored keywords on the report, bad max_candidates, AI not configured)
+    # raise here -- same upfront-validation pattern as the other create_* functions -- rather
+    # than being stored as a "failed" row, since nothing was actually generated. AIError (a
+    # configured provider failing at request time) also propagates up to the API layer, which
+    # maps it to a distinct status code from a plain input-validation ValueError.
+    result = titles_pipeline.generate(
+        report_result, max_candidates=max_candidates, copy_mode=copy_mode,
+        ai_config=_ai_config_for_generation() if copy_mode == "ai_assisted" else None,
+        book_title=book_title, book_subtitle=book_subtitle,
+    )
     result["source"] = {
         "keyword_report_id": keyword_report_id, "book_title": book_title, "book_subtitle": book_subtitle,
     }
@@ -451,12 +469,14 @@ def create_listing_build(keyword_report_id: str, title_build_id: str | None = No
                 raise ValueError("Pick a Category Finder report that has finished running.")
             category_result = cr.result or {}
 
-    # Input problems (no scored keywords, empty title, bad copy_mode/max_bullets) raise here --
-    # same upfront-validation pattern as the other create_* functions -- rather than being
-    # stored as a "failed" row, since nothing was actually generated.
+    # Input problems (no scored keywords, empty title, bad copy_mode/max_bullets, AI not
+    # configured) raise here -- same upfront-validation pattern as the other create_* functions --
+    # rather than being stored as a "failed" row, since nothing was actually generated. AIError
+    # (a configured provider failing at request time) also propagates up to the API layer.
     result = listings_pipeline.generate(
         report_result, title, subtitle, category_result=category_result,
         copy_mode=copy_mode, max_bullets=max_bullets,
+        ai_config=_ai_config_for_generation() if copy_mode == "ai_assisted" else None,
     )
     result["source"] = {
         "keyword_report_id": keyword_report_id, "title_build_id": title_build_id,

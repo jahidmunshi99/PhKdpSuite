@@ -335,6 +335,7 @@ export type TitleCandidate = {
 
 export type TitleBuildResult = {
   candidates: TitleCandidate[];
+  copy_mode: string;
   stats: { keywords_considered: number; candidates_generated: number };
   notes: string[];
   source?: { keyword_report_id: string; book_title: string; book_subtitle: string };
@@ -547,4 +548,34 @@ export type RankHistory = {
     string,
     { captured_at: string; position: number | null; sponsored: boolean; total_results: number | null }[]
   >;
+};
+
+// ---------- AI Settings ----------
+export type AIProvider = "openai" | "anthropic" | "ollama";
+
+export type AISettingsPublic = {
+  provider: AIProvider | null;
+  model: string | null;
+  ollama_base_url: string | null;
+  api_key_set: boolean;
+};
+
+export type AISettingsSaveRequest = {
+  provider: AIProvider;
+  api_key?: string;
+  clear_api_key?: boolean;
+  model?: string;
+  ollama_base_url?: string;
+};
+
+export type AITestRequest = {
+  provider: AIProvider;
+  api_key?: string;
+  model?: string;
+  ollama_base_url?: string;
+};
+
+export type AITestResponse = {
+  ok: boolean;
+  reply: string;
 };

@@ -130,17 +130,20 @@ export function TextField({
   onChange,
   placeholder,
   required,
+  type = "text",
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   required?: boolean;
+  type?: "text" | "password";
 }) {
   return (
     <label className="flex flex-col gap-1.5 text-sm flex-1">
       <span className="text-sub font-medium text-[13px]">{label}</span>
       <input
+        type={type}
         value={value}
         required={required}
         placeholder={placeholder}

@@ -1,9 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Panel, PrimaryButton, ErrorBanner, SelectField, RecentList, ComplianceBlock, NotesList, Pill } from "@/components/ui";
+import {
+  Panel,
+  PrimaryButton,
+  ErrorBanner,
+  SelectField,
+  SegmentedToggle,
+  RecentList,
+  ComplianceBlock,
+  NotesList,
+  Pill,
+} from "@/components/ui";
 import { useSyncResource } from "@/lib/hooks";
-import type { TitleBuild, TitleBuildSummary, KeywordReportSummary } from "@/lib/types";
+import type { TitleBuild, TitleBuildSummary, KeywordReportSummary, AISettingsPublic } from "@/lib/types";
 
 export default function TitleBuilderPage() {
   const { items, active, activeId, select, create, creating, formError } = useSyncResource<
@@ -13,16 +23,24 @@ export default function TitleBuilderPage() {
 
   const [keywordReports, setKeywordReports] = useState<KeywordReportSummary[]>([]);
   const [keywordReportId, setKeywordReportId] = useState("");
+  const [copyMode, setCopyMode] = useState<"rule_based" | "ai_assisted">("rule_based");
+  const [aiSettings, setAiSettings] = useState<AISettingsPublic | null>(null);
 
   useEffect(() => {
     fetch("/api/keyword-reports")
       .then((r) => r.json())
       .then((data) => Array.isArray(data) && setKeywordReports(data.filter((r: KeywordReportSummary) => r.status === "done")));
+    fetch("/api/backend/ai-settings")
+      .then((r) => r.json())
+      .then((data) => setAiSettings(data))
+      .catch(() => setAiSettings(null));
   }, []);
+
+  const aiConfigured = Boolean(aiSettings?.provider && aiSettings.api_key_set) || aiSettings?.provider === "ollama";
 
   async function handleCreate() {
     if (!keywordReportId) return;
-    await create({ keyword_report_id: keywordReportId, max_candidates: 10 });
+    await create({ keyword_report_id: keywordReportId, max_candidates: 10, copy_mode: copyMode });
   }
 
   const result = active?.result;
@@ -50,9 +68,26 @@ export default function TitleBuilderPage() {
                 ...keywordReports.map((r) => ({ value: r.id, label: r.title })),
               ]}
             />
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sub font-medium text-[13px]">Copy mode</span>
+              <SegmentedToggle
+                value={copyMode}
+                onChange={setCopyMode}
+                options={[
+                  { value: "rule_based", label: "Rule-based" },
+                  { value: "ai_assisted", label: "AI-assisted" },
+                ]}
+              />
+            </div>
             <PrimaryButton onClick={handleCreate} disabled={creating || !keywordReportId}>
               {creating ? "Generating…" : "Generate titles"}
             </PrimaryButton>
+          </div>
+        )}
+        {copyMode === "ai_assisted" && !aiConfigured && (
+          <div className="mt-3 text-sub text-[13px]">
+            No AI provider is configured yet — set one up in Settings → AI integration, or
+            generate with Rule-based for now.
           </div>
         )}
         {formError && (
@@ -76,6 +111,11 @@ export default function TitleBuilderPage() {
 
       {result && (
         <>
+          <div>
+            <Pill color={result.copy_mode === "ai_assisted" ? "warn" : "good"}>
+              {result.copy_mode === "ai_assisted" ? "AI-assisted" : "rule-based"}
+            </Pill>
+          </div>
           <div className="bg-panel border border-line rounded-xl overflow-hidden">
             {result.candidates.map((c, i) => (
               <div key={i} className="px-[18px] py-3.5 border-b border-line last:border-b-0 flex justify-between items-start gap-4">

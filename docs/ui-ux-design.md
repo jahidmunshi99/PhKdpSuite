@@ -69,8 +69,10 @@ shape the real feature will produce.
   (`Main.dc.html`) and worth copying directly rather than re-deriving.
 - **Fonts**: Archivo (display/headings), IBM Plex Sans (body/UI), IBM Plex Mono (numbers, metrics,
   scores) — all on Google Fonts.
-- **Settings screen has no real functionality yet** — it's a placeholder nav target. Scope for it
-  (AI integration config, other app settings) is still open and not yet designed in detail.
+- **Settings screen** (mockup-phase note, superseded): at the time this canvas was built, Settings
+  was a placeholder nav target with no real functionality. The real frontend's Settings screen
+  (see `docs/status.md`) now has working default-marketplace/depth, backend-connection status,
+  and AI-integration (provider/key/model config + test-connection) sections, plus About.
 - **Nav order** (top to bottom): Keyword Research, Competitor Analyzer, Category Finder, Niche
   Finder, Book Planner, Pricing Calculator, Title Builder, Listing Builder, Compliance Checker,
   Rank Tracker, Launch Planner, Ads Export, — divider —, Settings.
@@ -119,5 +121,5 @@ squeezing unreadably, and the stat-tile rows go 2-across instead of 4-across. Ve
 
 ## Not yet done
 
-- The AI integration itself — Settings has a placeholder card for it, but no provider is
-  connected and the feature isn't scoped yet.
+- (All previously-listed open items, including the AI integration, are now done — see
+  `docs/status.md`'s "AI integration" section for what shipped 2026-12-23.)

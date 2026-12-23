@@ -7,6 +7,7 @@ from typing import List
 from sqlalchemy import select, text
 
 from app import services
+from app.ai.client import AIError
 from app.config import get_settings
 from app.db import SessionLocal
 from app.marketplaces import MARKETPLACES
@@ -40,6 +41,8 @@ def _run(fn, *args, **kwargs):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except BlockedError as exc:
         raise HTTPException(status_code=429, detail="Amazon is rate-limiting this connection. Try again later.") from exc
+    except AIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/health")
@@ -333,13 +336,17 @@ def get_pricing_calculation(calc_id: str, session=Depends(get_session)):
 class TitleBuildRequest(BaseModel):
     keyword_report_id: str
     max_candidates: int = Field(default=10, ge=1, le=20)
+    copy_mode: str = Field(default="rule_based")
 
 
 @app.post("/api/titles", dependencies=[Depends(require_key)])
 def create_title_build(body: TitleBuildRequest):
     from app import reports
 
-    row = _run(reports.create_title_build, body.keyword_report_id, max_candidates=body.max_candidates)
+    row = _run(
+        reports.create_title_build, body.keyword_report_id,
+        max_candidates=body.max_candidates, copy_mode=body.copy_mode,
+    )
     return reports.title_build_dict(row)
 
 
@@ -404,6 +411,55 @@ def get_listing_build(build_id: str, session=Depends(get_session)):
     if r is None:
         raise HTTPException(status_code=404, detail="Listing build not found")
     return reports.listing_build_dict(r)
+
+
+# ---------- AI Settings ----------
+
+class AISettingsRequest(BaseModel):
+    provider: str
+    api_key: str | None = Field(default=None, description="Leave unset to keep the currently saved key.")
+    clear_api_key: bool = Field(default=False, description="Remove the saved key instead of keeping/updating it.")
+    model: str | None = None
+    ollama_base_url: str | None = None
+
+
+class AITestRequest(BaseModel):
+    provider: str
+    api_key: str | None = Field(default=None, description="Leave unset to test with the currently saved key.")
+    model: str | None = None
+    ollama_base_url: str | None = None
+
+
+@app.get("/api/ai-settings", dependencies=[Depends(require_key)])
+def get_ai_settings():
+    from app.ai import settings_store
+
+    return settings_store.get_public()
+
+
+@app.put("/api/ai-settings", dependencies=[Depends(require_key)])
+def save_ai_settings(body: AISettingsRequest):
+    from app.ai import settings_store
+
+    return _run(
+        settings_store.save, body.provider, api_key=body.api_key, model=body.model,
+        ollama_base_url=body.ollama_base_url, clear_api_key=body.clear_api_key,
+    )
+
+
+@app.post("/api/ai-settings/test", dependencies=[Depends(require_key)])
+def test_ai_settings(body: AITestRequest):
+    from app.ai import client as ai_client
+    from app.ai import settings_store
+
+    api_key = body.api_key
+    if not api_key:
+        api_key = settings_store.get_secret().get("api_key")
+    reply = _run(
+        ai_client.test_connection, provider=body.provider, api_key=api_key,
+        model=body.model, ollama_base_url=body.ollama_base_url,
+    )
+    return {"ok": True, "reply": reply}
 
 
 # ---------- Compliance Checker ----------

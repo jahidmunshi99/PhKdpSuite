@@ -156,9 +156,37 @@ def test_pipeline_rejects_empty_title():
         listings_pipeline.generate({"keywords": _keywords()}, "", "")
 
 
-def test_pipeline_rejects_ai_assisted_mode():
-    with pytest.raises(ValueError, match="isn't connected yet"):
+def test_pipeline_rejects_ai_assisted_mode_without_config():
+    with pytest.raises(ValueError, match="needs a provider configured"):
         listings_pipeline.generate({"keywords": _keywords()}, "Vegetable Gardening", "", copy_mode="ai_assisted")
+
+
+def test_pipeline_ai_assisted_mode_uses_the_configured_provider(monkeypatch):
+    def fake_generate_text(system, prompt, *, provider, api_key, model, ollama_base_url, timeout=45.0):
+        assert provider == "openai"
+        assert api_key == "test-key"
+        return '{"bullets": ["Bullet one", "Bullet two", "Bullet three"], "description": "<b>Hi</b><br><br>Body text."}'
+
+    monkeypatch.setattr(listings_pipeline, "generate_text", fake_generate_text)
+    result = listings_pipeline.generate(
+        {"keywords": _keywords()}, "Vegetable Gardening", "",
+        copy_mode="ai_assisted", ai_config={"provider": "openai", "api_key": "test-key", "model": None},
+    )
+    assert result["bullet_points"] == ["Bullet one", "Bullet two", "Bullet three"]
+    assert result["description_html"] == "<b>Hi</b><br><br>Body text."
+    assert result["description_compliance"]["passed"] is True
+
+
+def test_pipeline_ai_assisted_mode_raises_on_bad_json(monkeypatch):
+    def fake_generate_text(system, prompt, *, provider, api_key, model, ollama_base_url, timeout=45.0):
+        return "not json at all"
+
+    monkeypatch.setattr(listings_pipeline, "generate_text", fake_generate_text)
+    with pytest.raises(listings_pipeline.AIError):
+        listings_pipeline.generate(
+            {"keywords": _keywords()}, "Vegetable Gardening", "",
+            copy_mode="ai_assisted", ai_config={"provider": "openai", "api_key": "test-key", "model": None},
+        )
 
 
 def test_pipeline_rejects_unknown_copy_mode():
@@ -287,7 +315,7 @@ def test_create_listing_build_rejects_missing_category_report():
         reports.create_listing_build("kr-5", category_report_id="does-not-exist")
 
 
-def test_create_listing_build_rejects_ai_assisted_mode():
+def test_create_listing_build_rejects_ai_assisted_mode_without_config():
     _make_done_report(report_id="kr-6")
-    with pytest.raises(ValueError, match="isn't connected yet"):
+    with pytest.raises(ValueError, match="needs a provider configured"):
         reports.create_listing_build("kr-6", copy_mode="ai_assisted")

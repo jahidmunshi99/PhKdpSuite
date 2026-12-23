@@ -1,12 +1,22 @@
-"""Rule-based Title Builder.
+"""Title Builder: rule-based by default, with an optional AI-assisted copy mode.
 
-Turns a finished Keyword Research report's already-scored keywords into a set of
-title/subtitle candidates using common KDP title patterns, each checked against KDP's
-title/subtitle metadata policy (app.titles.compliance). No AI/LLM call is used -- this is
-pure template substitution + scoring off data the Keyword Research report already fetched,
-consistent with the rest of this project's token-efficient, custom-built approach.
+Two copy modes:
+  - "rule_based" (default): template substitution + scoring off a finished Keyword Research
+    report's already-scored keywords, checked against KDP's title/subtitle metadata policy
+    (app.titles.compliance). No AI/LLM call is used -- consistent with this project's
+    token-efficient, custom-built approach.
+  - "ai_assisted": sends the report's top keywords (and the book's working title/subtitle, if
+    any) to the AI provider configured in Settings (app.ai.client / app.ai.settings_store),
+    asking it to write title/subtitle candidates. Every AI-written candidate is run through the
+    exact same compliance.check() as rule-based candidates -- the AI is never trusted to know
+    KDP's policy itself, only to write the copy.
 """
+import json
+
+from app.ai.client import AIError, generate_text
 from app.titles import compliance
+
+COPY_MODES = {"rule_based", "ai_assisted"}
 
 TITLE_TEMPLATES = [
     "{kw}",
@@ -121,13 +131,85 @@ def _keyword_strength(text: str, keywords: list[dict]) -> float:
     return round(total, 2)
 
 
-def generate(report_result: dict, max_candidates: int = 10) -> dict:
-    keywords = report_result.get("keywords") or []
-    if not keywords:
-        raise ValueError("This Keyword Research report has no scored keywords to build titles from.")
-    if max_candidates < 1:
-        raise ValueError("max_candidates must be at least 1.")
+def _parse_json_array(text: str) -> list:
+    """Extracts a JSON array from an AI response, tolerating a ```json ... ``` fence or
+    leading/trailing prose around the array -- models don't always return bare JSON even when
+    asked to."""
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("```")[1]
+        if text.startswith("json"):
+            text = text[4:]
+    text = text.strip()
+    start, end = text.find("["), text.rfind("]")
+    if start == -1 or end == -1 or end < start:
+        raise AIError("The AI response didn't contain a recognizable list of candidates.")
+    try:
+        data = json.loads(text[start : end + 1])
+    except json.JSONDecodeError as exc:
+        raise AIError("The AI response wasn't valid JSON.") from exc
+    if not isinstance(data, list):
+        raise AIError("The AI response wasn't a JSON list.")
+    return data
 
+
+def _generate_ai_candidates(
+    keywords: list[dict], max_candidates: int, ai_config: dict,
+    book_title: str | None, book_subtitle: str | None,
+) -> list[dict]:
+    top = _top_keywords(keywords, 10) or keywords[:6]
+    keyword_lines = "\n".join(f"- {k['keyword']} (demand score {k.get('kos', 0):.0f}/100)" for k in top)
+    working_title = f'Working title: "{book_title}"' + (f' / "{book_subtitle}"' if book_subtitle else "")
+
+    system = (
+        "You write Amazon KDP book titles and subtitles. Follow KDP's title/subtitle metadata "
+        "policy strictly: no claims about sales rank or bestseller status, no promotional language "
+        "(\"free\", \"bonus\", \"included\"), no placeholder text, no HTML, combined title+subtitle "
+        "under 200 characters, and do not repeat the same generic word more than twice. "
+        "Respond with ONLY a JSON array, no other text, no markdown fence."
+    )
+    prompt = (
+        f"{working_title}\n\nTop keywords for this book, by demand:\n{keyword_lines}\n\n"
+        f"Write {max_candidates} distinct title/subtitle candidate pairs that would rank well for "
+        f"these keywords. Each should read as a real, appealing book title -- not just a keyword "
+        f"stuffed in. A subtitle is optional (use \"\" if none).\n\n"
+        f'Respond as a JSON array like: [{{"title": "...", "subtitle": "..."}}, ...]'
+    )
+
+    try:
+        raw = generate_text(
+            system, prompt, provider=ai_config["provider"], api_key=ai_config.get("api_key"),
+            model=ai_config.get("model"), ollama_base_url=ai_config.get("ollama_base_url"),
+        )
+        items = _parse_json_array(raw)
+    except AIError:
+        raise
+    except Exception as exc:  # defensive: never let a malformed AI response crash the request
+        raise AIError(f"Could not parse the AI response: {exc}") from exc
+
+    candidates = []
+    seen_titles = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        subtitle = str(item.get("subtitle") or "").strip()
+        if not title or title.lower() in seen_titles:
+            continue
+        seen_titles.add(title.lower())
+        candidates.append({
+            "title": title,
+            "subtitle": subtitle,
+            "compliance": compliance.check(title, subtitle),
+            "keyword_strength": _keyword_strength(f"{title} {subtitle}", keywords),
+            "based_on_keyword": top[0]["keyword"] if top else None,
+        })
+    if not candidates:
+        raise AIError("The AI provider didn't return any usable title candidates.")
+    return candidates
+
+
+def _generate_rule_based_candidates(keywords: list[dict], max_candidates: int) -> list[dict]:
     primary_pool = _top_keywords(keywords, 8) or keywords[:5]
     candidates = []
     seen_titles = set()
@@ -187,16 +269,49 @@ def generate(report_result: dict, max_candidates: int = 10) -> dict:
                 "based_on_keyword": best["keyword"],
             })
 
+    return candidates
+
+
+def generate(
+    report_result: dict, max_candidates: int = 10, copy_mode: str = "rule_based",
+    ai_config: dict | None = None, book_title: str | None = None, book_subtitle: str | None = None,
+) -> dict:
+    if copy_mode not in COPY_MODES:
+        raise ValueError(f"copy_mode must be one of {sorted(COPY_MODES)}.")
+    keywords = report_result.get("keywords") or []
+    if not keywords:
+        raise ValueError("This Keyword Research report has no scored keywords to build titles from.")
+    if max_candidates < 1:
+        raise ValueError("max_candidates must be at least 1.")
+
+    if copy_mode == "ai_assisted":
+        if not ai_config or not ai_config.get("provider"):
+            raise ValueError(
+                "AI-assisted mode needs a provider configured first -- set one up in "
+                "Settings → AI integration, or pick Rule-based for now."
+            )
+        candidates = _generate_ai_candidates(keywords, max_candidates, ai_config, book_title, book_subtitle)
+        note = (
+            f"Titles were written by {ai_config['provider']} from this report's top scored keywords, "
+            "then checked against KDP's title/subtitle metadata policy the same way as rule-based "
+            "candidates. Read them over for accuracy and voice before publishing -- an AI can still "
+            "write something that doesn't match your actual book."
+        )
+    else:
+        candidates = _generate_rule_based_candidates(keywords, max_candidates)
+        note = (
+            "Titles are generated from this report's scored keywords using common KDP title "
+            "patterns -- no AI is used to write them. Pick the candidate that best reflects "
+            "your actual book, and give it a final manual read against KDP's title policy "
+            "before publishing (the compliance check can't verify cover-match or trademark use)."
+        )
+
     candidates.sort(key=lambda c: (c["compliance"]["passed"], c["keyword_strength"]), reverse=True)
     candidates = candidates[:max_candidates]
 
     return {
         "candidates": candidates,
+        "copy_mode": copy_mode,
         "stats": {"keywords_considered": len(keywords), "candidates_generated": len(candidates)},
-        "notes": [
-            "Titles are generated from this report's scored keywords using common KDP title "
-            "patterns -- no AI is used to write them. Pick the candidate that best reflects "
-            "your actual book, and give it a final manual read against KDP's title policy "
-            "before publishing (the compliance check can't verify cover-match or trademark use).",
-        ],
+        "notes": [note],
     }

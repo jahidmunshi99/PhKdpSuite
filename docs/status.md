@@ -4,6 +4,40 @@ Last updated: 2026-12-23. Read this file first when resuming work — it's the f
 picture; `docs/features.md` and `docs/architecture.md` are the stable reference, this file is the
 changing one. `docs/ui-ux-design.md` covers the frontend design decisions (style, screens, theme).
 
+## AI integration (2026-12-23) — live, not a placeholder anymore
+
+Title Builder and Listing Builder now have a genuine, working "AI-assisted" copy mode alongside
+the original "Rule-based" mode (a per-request toggle in each screen, not a separate screen),
+backed by OpenAI, Anthropic Claude, or a local Ollama server — the user's choice, configured once
+in **Settings → AI integration**.
+
+- **Backend** (`backend/app/ai/`): `client.py` is a provider-agnostic `httpx` wrapper
+  (`generate_text()` / `test_connection()`) with UI-safe error messages for missing keys, bad
+  keys, rate limits, and network/connection failures. `settings_store.py` reads/writes a
+  single-row `ai_settings` DB table; `get_public()` (safe for the API) never returns the raw key,
+  only whether one is set — `get_secret()` (internal only) does, and is never returned through a
+  response model.
+  - `titles_pipeline.generate(...)` and `listings_pipeline.generate(...)` both take a
+    `copy_mode: "rule_based" | "ai_assisted"` and, for AI mode, an `ai_config` dict. **Every
+    AI-written title/subtitle/bullet/description still passes through the exact same KDP
+    compliance checks as rule-based output** — the AI is never trusted to know KDP's policy
+    itself, only to write the prose.
+  - Three new routes: `GET/PUT /api/ai-settings`, `POST /api/ai-settings/test`. `AIError` (a
+    configured provider failing at request time — bad key, rate limit, network) maps to HTTP 502;
+    "not configured yet" is a plain `ValueError` → 400, same as any other bad input.
+  - 20 new backend tests (`tests/test_ai.py`, plus additions to `tests/test_titles.py` /
+    `tests/test_listings.py`), AI calls mocked (`monkeypatch` on `generate_text`/`httpx.post`) so
+    no real network call happens in CI. **176/176 tests passing.**
+- **Frontend**: Settings' AI-integration card is now a real form (provider select, write-only/
+  masked API-key field with a "key set" indicator instead of showing the value, optional model
+  field, conditional Ollama base-URL field, Save, Test connection, Remove saved key). Title
+  Builder and Listing Builder each got a Rule-based/AI-assisted `SegmentedToggle`; both results
+  show a "rule-based" / "AI-assisted" pill. `tsc --noEmit` and `eslint .` both clean.
+- **Not testable in this sandbox**: no outbound network to OpenAI/Anthropic, and no local Ollama
+  server here — the HTTP calls and the "Test connection" button can only be verified for real on
+  Jahid's own machine, where he has real API keys ready (confirmed). Everything up to that network
+  call (settings storage, routing, compliance re-check, UI states) is verified here.
+
 ## UI/UX — design done, frontend done (all 12 screens + Settings, real backend)
 
 All 12 app screens designed in the chosen style ("Studio Grid": light, Archivo/IBM Plex, indigo
@@ -32,14 +66,14 @@ Verified clean with `tsc --noEmit` and `eslint .` after every batch. Run instruc
 
 **Settings screen** also built (2026-12-23): default marketplace + scan-depth (saved to
 `localStorage` via `lib/settings.ts`, read by every other screen's own marketplace/depth
-picker on mount, still overridable per report), a live backend-connection status check, an
-honest "not configured yet" AI-integration card, and an About card.
+picker on mount, still overridable per report), a live backend-connection status check, a now
+fully-working AI-integration card (see "AI integration" section above), and an About card.
 
 **Mobile layout** also built (2026-12-23): sidebar collapses into a hamburger-triggered slide-in
 drawer below 768px (fixed top bar, backdrop, auto-closes on navigation); fixed-width grid tables
 scroll horizontally instead of squeezing; stat tiles go 2-across. Verified with a 390×844
-screenshot pass and a Playwright click-through. The only thing still genuinely open on the
-frontend is the AI integration itself, once that's scoped.
+screenshot pass and a Playwright click-through. The AI integration (previously the only
+genuinely open item on the frontend) is now live — see the "AI integration" section above.
 
 A full dev-server smoke test (headless Chrome against all 13 routes, no live backend
 reachable from this sandbox) confirmed every screen renders cleanly without a backend —
@@ -57,8 +91,9 @@ Stages 0–5 are fully built, tested, and live-verified against real Amazon data
 - **Stage 4** — Pricing Calculator, Title Builder, Listing Builder, Compliance Checker
 - **Stage 5** — Rank Tracker, Launch Planner, Ads export
 
-156/156 unit tests passing as of the last full run. Everything is rule-based (no AI in the core
-pipeline — see `docs/architecture.md`).
+176/176 unit tests passing as of the last full run. Core pipeline is rule-based by default; an
+optional AI-assisted copy mode for Title Builder/Listing Builder was added 2026-12-23 (see the
+"AI integration" section above) — see `docs/architecture.md`.
 
 **Not yet started:** Stage 6 (SaaS layer — accounts, plans/limits, billing, admin panel,
 Proghive.com integration) and Stage 7 (ongoing backtesting/calibration against real sales data).

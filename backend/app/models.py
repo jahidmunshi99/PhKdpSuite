@@ -346,3 +346,20 @@ class AdsExport(Base):
     campaign_name: Mapped[str] = mapped_column(String(255))
     result: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class AISettings(Base):
+    """Single-row table (id is always 1) holding the user's AI-provider configuration for
+    Title Builder / Listing Builder's "ai_assisted" copy mode -- set from the Settings screen.
+    The API key is stored as plain text in this local database (this project has no other
+    secrets store) and is sent only to the chosen provider's own API; app.ai.settings_store's
+    get_public() never returns it to the browser, only whether one is set."""
+
+    __tablename__ = "ai_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str | None] = mapped_column(String(16))  # "openai" | "anthropic" | "ollama"
+    api_key: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(String(128))
+    ollama_base_url: Mapped[str | None] = mapped_column(String(255))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
