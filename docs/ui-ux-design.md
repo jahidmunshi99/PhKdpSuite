@@ -75,22 +75,33 @@ shape the real feature will produce.
   Finder, Book Planner, Pricing Calculator, Title Builder, Listing Builder, Compliance Checker,
   Rank Tracker, Launch Planner, Ads Export, — divider —, Settings.
 
-## Real frontend — in progress
+## Real frontend — done (all 12 screens)
 
-**2026-12-23: started.** Stack chosen: Next.js (App Router), to sit in one codebase with the future
-Proghive.com. Lives in `frontend/` (its own README has run instructions). Decision: build one
-screen first to validate the pattern/stack before repeating it across all 12 — **Keyword Research**
-is that first screen, fully wired to the real backend (create report, poll status, render scored
-keywords + backend keyword boxes from real API responses, matching the Studio Grid design
-token-for-token). The other 11 nav items exist and are visible but are explicit "not built yet"
-placeholders (`lib/nav.ts` → `built: false`), not fake/broken pages — same visual shell, honestly
-labeled. See `frontend/README.md` → "Adding the next screen" for the pattern to repeat.
+**2026-12-23: started and completed.** Stack chosen: Next.js (App Router), to sit in one codebase
+with the future Proghive.com. Lives in `frontend/` (its own README has run instructions).
+**Keyword Research** was built first to validate the pattern/stack, then reviewed; after approval
+to proceed, the remaining 11 screens were built in two further batches:
+
+- Competitor Analyzer, Category Finder, Niche Finder, Book Planner (async create→poll pattern,
+  `useAsyncReport` hook).
+- Pricing Calculator, Title Builder, Listing Builder, Compliance Checker (sync create→render
+  pattern, `useSyncResource` hook).
+- Launch Planner, Ads Export (also `useSyncResource`), and Rank Tracker (its own watchlist CRUD UI,
+  since it's add/remove/run rather than create-and-view).
+
+All 12 nav items are now real, backend-wired pages (`lib/nav.ts` → `built: true` across the board),
+not placeholders. A generic server-side proxy (`app/api/backend/[...path]/route.ts`) replaced
+writing one route handler per resource, keeping the backend's `X-API-Key` server-side only.
+See `frontend/README.md` → "Adding the next screen" for the pattern, if a 13th screen is ever added.
+
+One deliberate divergence from the original design mockup: Book Planner's real backend API returns
+a success-score/recommendation verdict (reusing Keyword Research + Competitor Analyzer + a fresh
+Category Finder pass), not the mockup's illustrative "production plan" fields (page count, trim
+size, interior style) — those fields don't exist in the real API response, so the built page was
+wired to the real shape instead of the mockup's guess.
 
 ## Not yet done
 
-- The other 11 screens as real wired-up pages (Competitor Analyzer, Category Finder, Niche Finder,
-  Book Planner, Pricing Calculator, Title Builder, Listing Builder, Compliance Checker, Rank
-  Tracker, Launch Planner, Ads Export) — pending review of the Keyword Research screen first.
 - The Settings screen's actual contents (AI integration config, etc.) — still just a placeholder.
-- No designs yet for empty/loading/error states beyond what Keyword Research itself needed, or for
+- No designs yet for empty/loading/error states beyond what each screen's own build needed, or for
   mobile layout.

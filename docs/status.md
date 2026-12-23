@@ -4,15 +4,31 @@ Last updated: 2026-12-23. Read this file first when resuming work — it's the f
 picture; `docs/features.md` and `docs/architecture.md` are the stable reference, this file is the
 changing one. `docs/ui-ux-design.md` covers the frontend design decisions (style, screens, theme).
 
-## UI/UX — design done, real frontend in progress
+## UI/UX — design done, frontend done (all 12 screens, real backend)
 
 All 12 app screens designed in the chosen style ("Studio Grid": light, Archivo/IBM Plex, indigo
 accent) as a Claude Design canvas artifact — see `docs/ui-ux-design.md`.
 
-Real frontend (`frontend/`, Next.js) started 2026-12-23: **Keyword Research** is built and wired to
-the live backend API (`frontend/app/(dashboard)/keyword-research/`). The other 11 screens are
-honest "not built yet" placeholders in the nav, pending review of this first one. Run instructions
-in `frontend/README.md`.
+Real frontend (`frontend/`, Next.js 16 App Router) built 2026-12-23, all 12 screens wired to the
+live backend API, no mockups or placeholders remaining in `lib/nav.ts`:
+
+- Keyword Research, Competitor Analyzer, Category Finder, Niche Finder, Book Planner — async
+  report pattern (create → poll → render), via the shared `useAsyncReport` hook.
+- Pricing Calculator, Title Builder, Listing Builder, Compliance Checker, Launch Planner,
+  Ads Export — synchronous resource pattern (create → render immediately), via `useSyncResource`.
+  Ads Export also links to the backend's raw CSV download endpoint.
+- Rank Tracker — its own watchlist CRUD UI (add/remove tracked ASIN, run a tracking pass,
+  view BSR + keyword rank history), since its shape doesn't fit the other two patterns.
+
+Server-side API-key proxy: a single catch-all route (`app/api/backend/[...path]/route.ts`)
+forwards every `/api/backend/*` call to the FastAPI backend with the `X-API-Key` header added
+server-side, so the key never reaches the browser; this replaced writing one dedicated route
+handler per resource. One divergence from the original design mockup, by design: Book Planner's
+real API returns a success-score/recommendation verdict, not the mockup's illustrative
+"production plan" fields (page count, trim size) — those don't exist in the real backend response.
+
+Verified clean with `tsc --noEmit` and `eslint .` after every batch. Run instructions in
+`frontend/README.md`.
 
 ## Build status: all planned stages are built
 
