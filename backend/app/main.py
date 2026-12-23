@@ -452,9 +452,7 @@ def test_ai_settings(body: AITestRequest):
     from app.ai import client as ai_client
     from app.ai import settings_store
 
-    api_key = body.api_key
-    if not api_key:
-        api_key = settings_store.get_secret().get("api_key")
+    api_key = body.api_key or settings_store.get_saved_api_key_for(body.provider)
     reply = _run(
         ai_client.test_connection, provider=body.provider, api_key=api_key,
         model=body.model, ollama_base_url=body.ollama_base_url,

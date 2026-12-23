@@ -120,3 +120,15 @@ def test_settings_rejects_unknown_provider():
 def test_settings_defaults_model_from_provider_when_none_given():
     public = settings_store.save("ollama")
     assert public["model"] == ai_client.DEFAULT_MODELS["ollama"]
+
+
+def test_get_saved_api_key_for_only_returns_key_for_matching_provider():
+    settings_store.save("openai", api_key="sk-openai-key")
+    assert settings_store.get_saved_api_key_for("openai") == "sk-openai-key"
+    # A saved OpenAI key must never be handed back for a different provider's test request.
+    assert settings_store.get_saved_api_key_for("anthropic") is None
+    assert settings_store.get_saved_api_key_for("ollama") is None
+
+
+def test_get_saved_api_key_for_returns_none_when_nothing_saved():
+    assert settings_store.get_saved_api_key_for("openai") is None

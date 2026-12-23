@@ -49,6 +49,17 @@ def get_secret() -> dict:
         }
 
 
+def get_saved_api_key_for(provider: str) -> str | None:
+    """The saved API key, but only if it actually belongs to `provider` -- the settings row is
+    a single provider slot, so a saved OpenAI key must never be handed back for a Claude/Ollama
+    request just because the caller didn't supply one. Used by the "Test connection" endpoint,
+    which lets the caller try a provider/key combination before saving it."""
+    secret = get_secret()
+    if secret.get("provider") != provider:
+        return None
+    return secret.get("api_key")
+
+
 def save(provider: str, api_key: str | None = None, model: str | None = None,
          ollama_base_url: str | None = None, clear_api_key: bool = False) -> dict:
     if provider not in PROVIDERS:
