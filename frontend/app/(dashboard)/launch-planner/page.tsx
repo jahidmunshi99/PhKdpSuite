@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Tile,
   TilesRow,
@@ -13,6 +13,7 @@ import {
   RecentList,
 } from "@/components/ui";
 import { useSyncResource } from "@/lib/hooks";
+import { useDefaultSettings } from "@/lib/settings";
 import type { LaunchPlan, LaunchPlanSummary } from "@/lib/types";
 
 export default function LaunchPlannerPage() {
@@ -29,6 +30,11 @@ export default function LaunchPlannerPage() {
   const [listPrice, setListPrice] = useState(5.99);
   const [launchDate, setLaunchDate] = useState("");
   const [pageCount, setPageCount] = useState(130);
+  const defaultSettings = useDefaultSettings();
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMarketplace(defaultSettings.marketplace);
+  }, [defaultSettings]);
 
   async function handleCreate() {
     if (title.trim().length === 0) return;

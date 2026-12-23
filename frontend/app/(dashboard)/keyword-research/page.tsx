@@ -13,6 +13,7 @@ import {
   TextField,
   SelectField,
 } from "@/components/ui";
+import { useDefaultSettings } from "@/lib/settings";
 import type { KeywordReport, KeywordReportSummary, Marketplace } from "@/lib/types";
 
 const POLL_MS = 2500;
@@ -33,6 +34,12 @@ export default function KeywordResearchPage() {
   const [subtitle, setSubtitle] = useState("");
   const [marketplace, setMarketplace] = useState("US");
   const [depth, setDepth] = useState<"quick" | "deep">("quick");
+  const defaultSettings = useDefaultSettings();
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMarketplace(defaultSettings.marketplace);
+    setDepth(defaultSettings.depth);
+  }, [defaultSettings]);
 
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);

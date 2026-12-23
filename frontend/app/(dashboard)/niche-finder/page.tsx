@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Tile,
   TilesRow,
@@ -15,6 +15,7 @@ import {
   NotesList,
 } from "@/components/ui";
 import { useAsyncReport } from "@/lib/hooks";
+import { useDefaultSettings } from "@/lib/settings";
 import type { NicheReport, NicheReportSummary } from "@/lib/types";
 
 const MAX_IDEAS = 5;
@@ -31,6 +32,12 @@ export default function NicheFinderPage() {
   const [ideas, setIdeas] = useState([{ title: "", subtitle: "" }]);
   const [marketplace, setMarketplace] = useState("US");
   const [depth, setDepth] = useState<"quick" | "deep">("quick");
+  const defaultSettings = useDefaultSettings();
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMarketplace(defaultSettings.marketplace);
+    setDepth(defaultSettings.depth);
+  }, [defaultSettings]);
 
   function updateIdea(i: number, field: "title" | "subtitle", value: string) {
     setIdeas((prev) => prev.map((idea, idx) => (idx === i ? { ...idea, [field]: value } : idea)));

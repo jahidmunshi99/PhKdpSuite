@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Tile,
   TilesRow,
@@ -15,6 +15,7 @@ import {
   RecentList,
 } from "@/components/ui";
 import { useSyncResource } from "@/lib/hooks";
+import { useDefaultSettings } from "@/lib/settings";
 import type { PricingCalculation, PricingSummary } from "@/lib/types";
 
 export default function PricingCalculatorPage() {
@@ -31,6 +32,11 @@ export default function PricingCalculatorPage() {
   const [pageCount, setPageCount] = useState(130);
   const [inkType, setInkType] = useState<"black" | "color">("black");
   const [trimSize, setTrimSize] = useState<"regular" | "large">("regular");
+  const defaultSettings = useDefaultSettings();
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMarketplace(defaultSettings.marketplace);
+  }, [defaultSettings]);
 
   async function handleCreate() {
     const body: Record<string, unknown> = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Tile,
   TilesRow,
@@ -16,6 +16,7 @@ import {
   NotesList,
 } from "@/components/ui";
 import { useAsyncReport } from "@/lib/hooks";
+import { useDefaultSettings } from "@/lib/settings";
 import type { CategoryReport, CategoryReportSummary } from "@/lib/types";
 
 function fmt(n: number | null | undefined, digits = 2): string {
@@ -31,6 +32,12 @@ export default function CategoryFinderPage() {
   const [subtitle, setSubtitle] = useState("");
   const [marketplace, setMarketplace] = useState("US");
   const [depth, setDepth] = useState<"quick" | "deep">("quick");
+  const defaultSettings = useDefaultSettings();
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMarketplace(defaultSettings.marketplace);
+    setDepth(defaultSettings.depth);
+  }, [defaultSettings]);
 
   async function handleCreate() {
     if (title.trim().length < 3) return;

@@ -2,12 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Tile, TilesRow, Panel, PrimaryButton, ErrorBanner, TextField } from "@/components/ui";
+import { useDefaultSettings } from "@/lib/settings";
 import type { TrackedBook, RankHistory } from "@/lib/types";
 
 export default function RankTrackerPage() {
   const [books, setBooks] = useState<TrackedBook[]>([]);
   const [asin, setAsin] = useState("");
   const [marketplace, setMarketplace] = useState("US");
+  const defaultSettings = useDefaultSettings();
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMarketplace(defaultSettings.marketplace);
+  }, [defaultSettings]);
   const [label, setLabel] = useState("");
   const [keywordsInput, setKeywordsInput] = useState("");
   const [adding, setAdding] = useState(false);
