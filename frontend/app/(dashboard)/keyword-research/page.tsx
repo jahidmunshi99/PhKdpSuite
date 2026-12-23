@@ -241,7 +241,8 @@ export default function KeywordResearchPage() {
                 />
               </TilesRow>
 
-              <div className="bg-panel border border-line rounded-xl overflow-hidden">
+              <div className="bg-panel border border-line rounded-xl overflow-x-auto">
+                <div className="min-w-[760px]">
                 <div className="grid grid-cols-[2.2fr_0.8fr_0.8fr_0.9fr_0.9fr_0.9fr_0.9fr] px-[18px] py-3 text-xs font-semibold text-sub border-b border-line">
                   <div>KEYWORD</div>
                   <div>KOS</div>
@@ -272,6 +273,7 @@ export default function KeywordResearchPage() {
                     <div className="font-mono">{k.median_reviews ?? "—"}</div>
                   </div>
                 ))}
+                </div>
               </div>
 
               <Panel title={`Backend keyword boxes (7 × 50 bytes)`}>

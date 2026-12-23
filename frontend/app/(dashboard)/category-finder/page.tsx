@@ -135,7 +135,8 @@ export default function CategoryFinderPage() {
                 <Tile label="Best fit" value={best ? `${best.fit}` : "—"} />
               </TilesRow>
 
-              <div className="bg-panel border border-line rounded-xl overflow-hidden">
+              <div className="bg-panel border border-line rounded-xl overflow-x-auto">
+                <div className="min-w-[640px]">
                 <div className="grid grid-cols-[2fr_0.8fr_0.8fr_0.7fr_0.9fr] px-[18px] py-3 text-xs font-semibold text-sub border-b border-line">
                   <div>CATEGORY</div>
                   <div>OPPORTUNITY</div>
@@ -159,6 +160,7 @@ export default function CategoryFinderPage() {
                     <div className="font-mono">{c.avg_reviews ?? "—"}</div>
                   </div>
                 ))}
+                </div>
               </div>
 
               <Panel title="Notes">

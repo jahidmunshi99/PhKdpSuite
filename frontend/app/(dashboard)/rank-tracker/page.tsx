@@ -127,7 +127,8 @@ export default function RankTrackerPage() {
       {books.length === 0 ? (
         <div className="text-sub text-sm">No books on the watchlist yet — add one above.</div>
       ) : (
-        <div className="bg-panel border border-line rounded-xl overflow-hidden">
+        <div className="bg-panel border border-line rounded-xl overflow-x-auto">
+          <div className="min-w-[700px]">
           <div className="grid grid-cols-[1.6fr_0.8fr_0.8fr_0.8fr_1fr_auto] px-[18px] py-3 text-xs font-semibold text-sub border-b border-line">
             <div>BOOK</div>
             <div>BSR</div>
@@ -158,6 +159,7 @@ export default function RankTrackerPage() {
               </div>
             </div>
           ))}
+          </div>
         </div>
       )}
 
@@ -177,7 +179,8 @@ export default function RankTrackerPage() {
           </TilesRow>
 
           {Object.keys(history.keyword_history).length > 0 && (
-            <div className="bg-panel border border-line rounded-xl overflow-hidden">
+            <div className="bg-panel border border-line rounded-xl overflow-x-auto">
+              <div className="min-w-[480px]">
               <div className="grid grid-cols-[2fr_1fr_1fr] px-[18px] py-3 text-xs font-semibold text-sub border-b border-line">
                 <div>KEYWORD</div>
                 <div>LATEST POSITION</div>
@@ -193,6 +196,7 @@ export default function RankTrackerPage() {
                   </div>
                 );
               })}
+              </div>
             </div>
           )}
 
