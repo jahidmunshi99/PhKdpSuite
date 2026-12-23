@@ -120,6 +120,28 @@ def logout(response: Response):
     return {"ok": True}
 
 
+# ---------- Stage 6: minimal admin panel ----------
+
+class AdminUpdateUserRequest(BaseModel):
+    role: str | None = None
+    plan: str | None = None
+    is_active: bool | None = None
+
+
+@app.get("/api/admin/users")
+def admin_list_users(_admin: User = Depends(require_admin)):
+    from app.auth import service
+
+    return service.list_users()
+
+
+@app.put("/api/admin/users/{user_id}")
+def admin_update_user(user_id: int, body: AdminUpdateUserRequest, _admin: User = Depends(require_admin)):
+    from app.auth import service
+
+    return _run(service.update_user, user_id, role=body.role, plan=body.plan, is_active=body.is_active)
+
+
 @app.get("/health")
 def health(session=Depends(get_session)):
     session.execute(text("SELECT 1"))

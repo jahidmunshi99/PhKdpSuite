@@ -5,7 +5,7 @@ call these and wrap the result in a response model."""
 import re
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.ai import settings_store as ai_settings_store
 from app.auth.google import GoogleAuthError, verify_google_id_token
@@ -50,6 +50,60 @@ def public_user(user: User) -> dict:
         "id": user.id, "email": user.email, "role": user.role, "plan": user.plan,
         "has_password": bool(user.password_hash), "has_google": bool(user.google_sub),
     }
+
+
+def admin_user_dict(user: User) -> dict:
+    """Everything the minimal admin panel shows for one account -- public_user() plus the
+    fields only an admin needs to see (is_active, when the account was created)."""
+    return {**public_user(user), "is_active": user.is_active, "created_at": user.created_at.isoformat()}
+
+
+_VALID_ROLES = {"owner", "admin", "user"}
+_VALID_PLANS = {"free", "pro"}
+
+
+def list_users() -> list[dict]:
+    with session_scope() as s:
+        rows = s.scalars(select(User).order_by(User.created_at)).all()
+        return [admin_user_dict(u) for u in rows]
+
+
+def update_user(
+    user_id: int, role: str | None = None, plan: str | None = None, is_active: bool | None = None,
+) -> dict:
+    """Admin-panel edit of another account's role/plan/active status. Any of the three may be
+    omitted to leave it unchanged. Raises ValueError (-> 400) for an unknown id or value."""
+    if role is not None and role not in _VALID_ROLES:
+        raise ValueError(f"role must be one of {sorted(_VALID_ROLES)}.")
+    if plan is not None and plan not in _VALID_PLANS:
+        raise ValueError(f"plan must be one of {sorted(_VALID_PLANS)}.")
+    with session_scope() as s:
+        user = s.get(User, user_id)
+        if user is None:
+            raise ValueError("That account was not found.")
+
+        demoting_owner = user.role == "owner" and role is not None and role != "owner"
+        deactivating_owner = user.role == "owner" and is_active is False
+        if demoting_owner or deactivating_owner:
+            other_active_owners = s.scalar(
+                select(func.count(User.id)).where(
+                    User.role == "owner", User.is_active.is_(True), User.id != user_id,
+                )
+            )
+            if not other_active_owners:
+                raise ValueError(
+                    "Can't remove the last active owner account -- promote another account to "
+                    "owner first."
+                )
+
+        if role is not None:
+            user.role = role
+        if plan is not None:
+            user.plan = plan
+        if is_active is not None:
+            user.is_active = is_active
+        s.flush()
+        return admin_user_dict(user)
 
 
 def register(email: str, password: str) -> dict:

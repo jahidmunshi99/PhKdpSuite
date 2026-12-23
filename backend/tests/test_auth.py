@@ -293,3 +293,64 @@ def test_unscoped_calls_still_work_for_backward_compatibility():
     # No ownership check at all when user_id is None -- same report, no user_id passed.
     tb = reports.create_title_build("kr-unscoped")
     assert tb.user_id is None
+
+
+# ---------- app.auth.service: minimal admin panel ----------
+
+def test_list_users_returns_every_account_in_order():
+    service.register("first@example.com", "hunter22hunter")
+    service.register("second@example.com", "hunter22hunter")
+    users = service.list_users()
+    assert [u["email"] for u in users] == ["first@example.com", "second@example.com"]
+    assert "is_active" in users[0] and "created_at" in users[0]
+    assert "password_hash" not in users[0]  # admin_user_dict never leaks the hash
+
+
+def test_update_user_changes_role_and_plan():
+    reg = service.register("promote-me@example.com", "hunter22hunter")
+    result = service.update_user(reg["user"]["id"], role="admin", plan="pro")
+    assert result["role"] == "admin"
+    assert result["plan"] == "pro"
+
+
+def test_update_user_can_deactivate_an_account():
+    reg = service.register("deactivate-me@example.com", "hunter22hunter")
+    result = service.update_user(reg["user"]["id"], is_active=False)
+    assert result["is_active"] is False
+    with pytest.raises(ValueError, match="deactivated"):
+        service.login("deactivate-me@example.com", "hunter22hunter")
+
+
+def test_update_user_rejects_unknown_id():
+    with pytest.raises(ValueError, match="not found"):
+        service.update_user(999999, role="admin")
+
+
+def test_update_user_rejects_invalid_role_and_plan():
+    reg = service.register("bad-values@example.com", "hunter22hunter")
+    with pytest.raises(ValueError, match="role must be one of"):
+        service.update_user(reg["user"]["id"], role="superuser")
+    with pytest.raises(ValueError, match="plan must be one of"):
+        service.update_user(reg["user"]["id"], plan="enterprise")
+
+
+def test_cannot_demote_or_deactivate_the_last_owner():
+    owner = service.create_owner_account("sole-owner@example.com", "hunter22hunter")
+    with pytest.raises(ValueError, match="last active owner"):
+        service.update_user(owner["user_id"], role="user")
+    with pytest.raises(ValueError, match="last active owner"):
+        service.update_user(owner["user_id"], is_active=False)
+    # But plan changes on the owner are unaffected by the safeguard.
+    result = service.update_user(owner["user_id"], plan="free")
+    assert result["plan"] == "free"
+    assert result["role"] == "owner"  # unchanged
+
+
+def test_can_demote_an_owner_once_another_owner_exists():
+    first = service.create_owner_account("owner-one@example.com", "hunter22hunter")
+    reg = service.register("owner-two@example.com", "hunter22hunter")
+    service.update_user(reg["user"]["id"], role="owner")
+
+    # Now demoting the first owner is fine, since owner-two covers it.
+    result = service.update_user(first["user_id"], role="user")
+    assert result["role"] == "user"
