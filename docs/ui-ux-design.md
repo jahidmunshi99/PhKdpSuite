@@ -108,8 +108,16 @@ still overridable per report), a live backend-connection status check, an honest
 "not configured yet" AI-integration card (real scope still open, intentionally deferred),
 and an About card (version + GitHub link). `lib/settings.ts` holds the shared store/hook.
 
+## Mobile layout — done (2026-12-23)
+
+Below the `md` (768px) breakpoint the sidebar collapses into a fixed top bar (logo + hamburger)
+that opens a slide-in drawer with the same nav list, a backdrop, and a close button; the drawer
+auto-closes on navigation. Fixed-width grid tables (Keyword Research, Competitor Analyzer,
+Category Finder, Niche Finder, Rank Tracker) scroll horizontally on narrow viewports rather than
+squeezing unreadably, and the stat-tile rows go 2-across instead of 4-across. Verified with a
+390×844 screenshot pass and a Playwright click-through of the drawer.
+
 ## Not yet done
 
 - The AI integration itself — Settings has a placeholder card for it, but no provider is
   connected and the feature isn't scoped yet.
-- No designs yet for mobile layout.

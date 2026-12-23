@@ -33,9 +33,13 @@ Verified clean with `tsc --noEmit` and `eslint .` after every batch. Run instruc
 **Settings screen** also built (2026-12-23): default marketplace + scan-depth (saved to
 `localStorage` via `lib/settings.ts`, read by every other screen's own marketplace/depth
 picker on mount, still overridable per report), a live backend-connection status check, an
-honest "not configured yet" AI-integration card, and an About card. The only screen content
-still genuinely open is the AI integration itself, once that's scoped — no mobile layout yet
-either.
+honest "not configured yet" AI-integration card, and an About card.
+
+**Mobile layout** also built (2026-12-23): sidebar collapses into a hamburger-triggered slide-in
+drawer below 768px (fixed top bar, backdrop, auto-closes on navigation); fixed-width grid tables
+scroll horizontally instead of squeezing; stat tiles go 2-across. Verified with a 390×844
+screenshot pass and a Playwright click-through. The only thing still genuinely open on the
+frontend is the AI integration itself, once that's scoped.
 
 A full dev-server smoke test (headless Chrome against all 13 routes, no live backend
 reachable from this sandbox) confirmed every screen renders cleanly without a backend —
