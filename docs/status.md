@@ -1,8 +1,15 @@
 # Current status
 
-Last updated: 2026-12-13. Read this file first when resuming work — it's the fast, current
+Last updated: 2026-12-23. Read this file first when resuming work — it's the fast, current
 picture; `docs/features.md` and `docs/architecture.md` are the stable reference, this file is the
-changing one.
+changing one. `docs/ui-ux-design.md` covers the frontend design decisions (style, screens, theme).
+
+## UI/UX design — done (not yet built as real frontend)
+
+All 12 app screens designed in the chosen style ("Studio Grid": light, Archivo/IBM Plex, indigo
+accent), with a working dark/light toggle and a placeholder Settings nav item, as a Claude Design
+canvas artifact. See `docs/ui-ux-design.md` for the full record (screens, data sources, theme
+implementation notes). Building this into the real frontend has not been started.
 
 ## Build status: all planned stages are built
 
@@ -38,6 +45,10 @@ Proghive.com integration) and Stage 7 (ongoing backtesting/calibration against r
   into the running container's writable layer since it was written and has survived restarts so
   far, but has not yet been baked into the image via `docker compose up -d --build`. Low risk, but
   worth doing properly at some point.
+- **The whole Docker Compose stack can stop silently** (e.g. after a machine/Docker Desktop
+  restart) — confirmed 2026-12-23 after a 10-day gap: all 5 containers (api/worker/beat/db/redis)
+  were exited. Fix is to click "Start" on the **group**, not an individual service (starting `api`
+  alone fails since its `db`/`redis` dependencies aren't up).
 
 ## Book 1 — "Journaling for Mental Clarity" (niche confirmed, pipeline complete)
 
@@ -102,8 +113,13 @@ results as-is and move straight to Keyword Research on both ideas, to compare af
 Neither result meets the "no incomplete data" bar. **Decision 2026-12-13:** Jahid chose to wait a
 few days before retrying, rather than retry immediately or proceed with Habit Tracker's thin data.
 
-**Next action when resuming book 2:** check whether Amazon's blocking has eased (a short `smoke`
-test is a cheap first check), then retry Keyword Research (quick depth) on both ideas. If Habit
+**2026-12-23 smoke test** (`smoke --mp US --q "gardening for beginners"`): autocomplete still
+works, but the search step still fails with `BlockedError: Blocked by Amazon`. **The block has not
+eased yet.** Do not retry the full Keyword Research run until Jahid gives a fresh explicit
+go-ahead — a smoke test is cheap, a full retry is not.
+
+**Next action when resuming book 2:** re-run the smoke test to check whether Amazon's blocking has
+eased, then (with Jahid's go-ahead) retry Keyword Research (quick depth) on both ideas. If Habit
 Tracker continues to be the stronger of the two (better category fit, has gotten at least one real
 keyword each attempt so far), it is the likely pick — but per the project's own standard, don't
 commit to a niche on partial data; get a full clean result first.
