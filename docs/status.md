@@ -4,7 +4,7 @@ Last updated: 2026-12-23. Read this file first when resuming work — it's the f
 picture; `docs/features.md` and `docs/architecture.md` are the stable reference, this file is the
 changing one. `docs/ui-ux-design.md` covers the frontend design decisions (style, screens, theme).
 
-## UI/UX — design done, frontend done (all 12 screens, real backend)
+## UI/UX — design done, frontend done (all 12 screens + Settings, real backend)
 
 All 12 app screens designed in the chosen style ("Studio Grid": light, Archivo/IBM Plex, indigo
 accent) as a Claude Design canvas artifact — see `docs/ui-ux-design.md`.
@@ -29,6 +29,18 @@ real API returns a success-score/recommendation verdict, not the mockup's illust
 
 Verified clean with `tsc --noEmit` and `eslint .` after every batch. Run instructions in
 `frontend/README.md`.
+
+**Settings screen** also built (2026-12-23): default marketplace + scan-depth (saved to
+`localStorage` via `lib/settings.ts`, read by every other screen's own marketplace/depth
+picker on mount, still overridable per report), a live backend-connection status check, an
+honest "not configured yet" AI-integration card, and an About card. The only screen content
+still genuinely open is the AI integration itself, once that's scoped — no mobile layout yet
+either.
+
+A full dev-server smoke test (headless Chrome against all 13 routes, no live backend
+reachable from this sandbox) confirmed every screen renders cleanly without a backend —
+graceful empty/error states, no crashes — before this was handed back for a real test against
+the live backend.
 
 ## Build status: all planned stages are built
 

@@ -100,8 +100,16 @@ Category Finder pass), not the mockup's illustrative "production plan" fields (p
 size, interior style) — those fields don't exist in the real API response, so the built page was
 wired to the real shape instead of the mockup's guess.
 
+## Settings — done (2026-12-23)
+
+Scoped and built the same day: default marketplace + scan-depth pickers (saved to
+`localStorage`, read by every other screen's own marketplace/depth picker on mount —
+still overridable per report), a live backend-connection status check, an honest
+"not configured yet" AI-integration card (real scope still open, intentionally deferred),
+and an About card (version + GitHub link). `lib/settings.ts` holds the shared store/hook.
+
 ## Not yet done
 
-- The Settings screen's actual contents (AI integration config, etc.) — still just a placeholder.
-- No designs yet for empty/loading/error states beyond what each screen's own build needed, or for
-  mobile layout.
+- The AI integration itself — Settings has a placeholder card for it, but no provider is
+  connected and the feature isn't scoped yet.
+- No designs yet for mobile layout.
