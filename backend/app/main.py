@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Query, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from typing import List
@@ -8,9 +8,11 @@ from sqlalchemy import select, text
 
 from app import services
 from app.ai.client import AIError
+from app.auth.dependencies import require_admin, require_user
 from app.config import get_settings
 from app.db import SessionLocal
 from app.marketplaces import MARKETPLACES
+from app.models import User
 from app.rank_tracker import pipeline as rank_tracker_pipeline
 from app.scraper.http import BlockedError
 
@@ -43,6 +45,79 @@ def _run(fn, *args, **kwargs):
         raise HTTPException(status_code=429, detail="Amazon is rate-limiting this connection. Try again later.") from exc
     except AIError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+# ---------- Stage 6: accounts / auth ----------
+
+_SESSION_COOKIE = "kdp_session"
+
+
+def _set_session_cookie(response: Response, access_token: str) -> None:
+    settings = get_settings()
+    response.set_cookie(
+        key=_SESSION_COOKIE, value=access_token, httponly=True, samesite="lax",
+        secure=settings.cookie_secure, max_age=settings.jwt_expires_minutes * 60, path="/",
+    )
+
+
+class RegisterRequest(BaseModel):
+    email: str
+    password: str = Field(min_length=8, max_length=72)
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class GoogleLoginRequest(BaseModel):
+    id_token: str = Field(min_length=1)
+
+
+@app.post("/api/auth/register")
+def register(body: RegisterRequest, response: Response):
+    from app.auth import service
+
+    result = _run(service.register, body.email, body.password)
+    _set_session_cookie(response, result["access_token"])
+    return result
+
+
+@app.post("/api/auth/login")
+def login(body: LoginRequest, response: Response):
+    from app.auth import service
+
+    result = _run(service.login, body.email, body.password)
+    _set_session_cookie(response, result["access_token"])
+    return result
+
+
+@app.post("/api/auth/google")
+def google_login(body: GoogleLoginRequest, response: Response):
+    from app.auth import service
+    from app.auth.google import GoogleAuthError
+
+    try:
+        result = service.login_with_google(body.id_token)
+    except GoogleAuthError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _set_session_cookie(response, result["access_token"])
+    return result
+
+
+@app.get("/api/auth/me")
+def get_me(user: User = Depends(require_user)):
+    from app.auth.service import public_user
+
+    return public_user(user)
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response):
+    response.delete_cookie(_SESSION_COOKIE, path="/")
+    return {"ok": True}
 
 
 @app.get("/health")
@@ -93,31 +168,35 @@ class ReportRequest(BaseModel):
     depth: str = "quick"
 
 
-@app.post("/api/keyword-reports", dependencies=[Depends(require_key)])
-def create_keyword_report(body: ReportRequest):
+@app.post("/api/keyword-reports")
+def create_keyword_report(body: ReportRequest, user: User = Depends(require_user)):
     from app import reports, tasks
 
-    report = _run(reports.create_report, body.title, body.subtitle, body.marketplace, body.depth)
+    report = _run(reports.create_report, body.title, body.subtitle, body.marketplace, body.depth,
+                   user_id=user.id)
     tasks.run_keyword_report.delay(report.id)
     return reports.report_dict(report)
 
 
-@app.get("/api/keyword-reports", dependencies=[Depends(require_key)])
-def list_keyword_reports(session=Depends(get_session)):
+@app.get("/api/keyword-reports")
+def list_keyword_reports(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import KeywordReport
 
-    rows = session.scalars(select(KeywordReport).order_by(KeywordReport.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(KeywordReport).where(KeywordReport.user_id == user.id)
+        .order_by(KeywordReport.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "title": r.title, "marketplace": r.marketplace, "depth": r.depth, "status": r.status,
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/keyword-reports/{report_id}", dependencies=[Depends(require_key)])
-def get_keyword_report(report_id: str, session=Depends(get_session)):
+@app.get("/api/keyword-reports/{report_id}")
+def get_keyword_report(report_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import KeywordReport
 
     r = session.get(KeywordReport, report_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Report not found")
     return reports.report_dict(r)
 
@@ -130,31 +209,35 @@ class CompetitorReportRequest(BaseModel):
     depth: str = "quick"
 
 
-@app.post("/api/competitor-reports", dependencies=[Depends(require_key)])
-def create_competitor_report(body: CompetitorReportRequest):
+@app.post("/api/competitor-reports")
+def create_competitor_report(body: CompetitorReportRequest, user: User = Depends(require_user)):
     from app import reports, tasks
 
-    report = _run(reports.create_competitor_report, body.keyword, body.marketplace, body.depth)
+    report = _run(reports.create_competitor_report, body.keyword, body.marketplace, body.depth,
+                   user_id=user.id)
     tasks.run_competitor_report.delay(report.id)
     return reports.competitor_report_dict(report)
 
 
-@app.get("/api/competitor-reports", dependencies=[Depends(require_key)])
-def list_competitor_reports(session=Depends(get_session)):
+@app.get("/api/competitor-reports")
+def list_competitor_reports(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import CompetitorReport
 
-    rows = session.scalars(select(CompetitorReport).order_by(CompetitorReport.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(CompetitorReport).where(CompetitorReport.user_id == user.id)
+        .order_by(CompetitorReport.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "keyword": r.keyword, "marketplace": r.marketplace, "depth": r.depth, "status": r.status,
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/competitor-reports/{report_id}", dependencies=[Depends(require_key)])
-def get_competitor_report(report_id: str, session=Depends(get_session)):
+@app.get("/api/competitor-reports/{report_id}")
+def get_competitor_report(report_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import CompetitorReport
 
     r = session.get(CompetitorReport, report_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Report not found")
     return reports.competitor_report_dict(r)
 
@@ -168,31 +251,35 @@ class CategoryReportRequest(BaseModel):
     depth: str = "quick"
 
 
-@app.post("/api/category-reports", dependencies=[Depends(require_key)])
-def create_category_report(body: CategoryReportRequest):
+@app.post("/api/category-reports")
+def create_category_report(body: CategoryReportRequest, user: User = Depends(require_user)):
     from app import reports, tasks
 
-    report = _run(reports.create_category_report, body.title, body.subtitle, body.marketplace, body.depth)
+    report = _run(reports.create_category_report, body.title, body.subtitle, body.marketplace, body.depth,
+                   user_id=user.id)
     tasks.run_category_report.delay(report.id)
     return reports.category_report_dict(report)
 
 
-@app.get("/api/category-reports", dependencies=[Depends(require_key)])
-def list_category_reports(session=Depends(get_session)):
+@app.get("/api/category-reports")
+def list_category_reports(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import CategoryReport
 
-    rows = session.scalars(select(CategoryReport).order_by(CategoryReport.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(CategoryReport).where(CategoryReport.user_id == user.id)
+        .order_by(CategoryReport.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "title": r.title, "marketplace": r.marketplace, "status": r.status,
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/category-reports/{report_id}", dependencies=[Depends(require_key)])
-def get_category_report(report_id: str, session=Depends(get_session)):
+@app.get("/api/category-reports/{report_id}")
+def get_category_report(report_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import CategoryReport
 
     r = session.get(CategoryReport, report_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Report not found")
     return reports.category_report_dict(r)
 
@@ -210,32 +297,35 @@ class NicheReportRequest(BaseModel):
     depth: str = "quick"
 
 
-@app.post("/api/niche-reports", dependencies=[Depends(require_key)])
-def create_niche_report(body: NicheReportRequest):
+@app.post("/api/niche-reports")
+def create_niche_report(body: NicheReportRequest, user: User = Depends(require_user)):
     from app import reports, tasks
 
     niches = [idea.model_dump() for idea in body.niches]
-    report = _run(reports.create_niche_report, niches, body.marketplace, body.depth)
+    report = _run(reports.create_niche_report, niches, body.marketplace, body.depth, user_id=user.id)
     tasks.run_niche_report.delay(report.id)
     return reports.niche_report_dict(report)
 
 
-@app.get("/api/niche-reports", dependencies=[Depends(require_key)])
-def list_niche_reports(session=Depends(get_session)):
+@app.get("/api/niche-reports")
+def list_niche_reports(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import NicheReport
 
-    rows = session.scalars(select(NicheReport).order_by(NicheReport.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(NicheReport).where(NicheReport.user_id == user.id)
+        .order_by(NicheReport.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "niches": r.niches, "marketplace": r.marketplace, "depth": r.depth, "status": r.status,
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/niche-reports/{report_id}", dependencies=[Depends(require_key)])
-def get_niche_report(report_id: str, session=Depends(get_session)):
+@app.get("/api/niche-reports/{report_id}")
+def get_niche_report(report_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import NicheReport
 
     r = session.get(NicheReport, report_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Report not found")
     return reports.niche_report_dict(r)
 
@@ -248,31 +338,35 @@ class PlanReportRequest(BaseModel):
     depth: str = "quick"
 
 
-@app.post("/api/plan-reports", dependencies=[Depends(require_key)])
-def create_plan_report(body: PlanReportRequest):
+@app.post("/api/plan-reports")
+def create_plan_report(body: PlanReportRequest, user: User = Depends(require_user)):
     from app import reports, tasks
 
-    report = _run(reports.create_plan_report, body.niche_report_id, body.idea_index, body.depth)
+    report = _run(reports.create_plan_report, body.niche_report_id, body.idea_index, body.depth,
+                   user_id=user.id)
     tasks.run_plan_report.delay(report.id)
     return reports.plan_report_dict(report)
 
 
-@app.get("/api/plan-reports", dependencies=[Depends(require_key)])
-def list_plan_reports(session=Depends(get_session)):
+@app.get("/api/plan-reports")
+def list_plan_reports(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import PlanReport
 
-    rows = session.scalars(select(PlanReport).order_by(PlanReport.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(PlanReport).where(PlanReport.user_id == user.id)
+        .order_by(PlanReport.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "title": r.title, "marketplace": r.marketplace, "depth": r.depth, "status": r.status,
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/plan-reports/{report_id}", dependencies=[Depends(require_key)])
-def get_plan_report(report_id: str, session=Depends(get_session)):
+@app.get("/api/plan-reports/{report_id}")
+def get_plan_report(report_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import PlanReport
 
     r = session.get(PlanReport, report_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Report not found")
     return reports.plan_report_dict(r)
 
@@ -295,8 +389,8 @@ class PricingRequest(BaseModel):
     competitor_report_id: str | None = None
 
 
-@app.post("/api/pricing", dependencies=[Depends(require_key)])
-def create_pricing_calculation(body: PricingRequest):
+@app.post("/api/pricing")
+def create_pricing_calculation(body: PricingRequest, user: User = Depends(require_user)):
     from app import reports
 
     row = _run(
@@ -305,28 +399,31 @@ def create_pricing_calculation(body: PricingRequest):
         file_size_mb=body.file_size_mb, page_count=body.page_count, ink_type=body.ink_type,
         color_tier=body.color_tier, trim_size=body.trim_size, expanded_distribution=body.expanded_distribution,
         niche_report_id=body.niche_report_id, idea_index=body.idea_index,
-        competitor_report_id=body.competitor_report_id,
+        competitor_report_id=body.competitor_report_id, user_id=user.id,
     )
     return reports.pricing_calculation_dict(row)
 
 
-@app.get("/api/pricing", dependencies=[Depends(require_key)])
-def list_pricing_calculations(session=Depends(get_session)):
+@app.get("/api/pricing")
+def list_pricing_calculations(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import PricingCalculation
 
-    rows = session.scalars(select(PricingCalculation).order_by(PricingCalculation.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(PricingCalculation).where(PricingCalculation.user_id == user.id)
+        .order_by(PricingCalculation.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "format": r.format, "marketplace": r.marketplace,
              "list_price": (r.inputs or {}).get("list_price"), "status": "failed" if r.error else "done",
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/pricing/{calc_id}", dependencies=[Depends(require_key)])
-def get_pricing_calculation(calc_id: str, session=Depends(get_session)):
+@app.get("/api/pricing/{calc_id}")
+def get_pricing_calculation(calc_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import PricingCalculation
 
     r = session.get(PricingCalculation, calc_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Calculation not found")
     return reports.pricing_calculation_dict(r)
 
@@ -339,34 +436,37 @@ class TitleBuildRequest(BaseModel):
     copy_mode: str = Field(default="rule_based")
 
 
-@app.post("/api/titles", dependencies=[Depends(require_key)])
-def create_title_build(body: TitleBuildRequest):
+@app.post("/api/titles")
+def create_title_build(body: TitleBuildRequest, user: User = Depends(require_user)):
     from app import reports
 
     row = _run(
         reports.create_title_build, body.keyword_report_id,
-        max_candidates=body.max_candidates, copy_mode=body.copy_mode,
+        max_candidates=body.max_candidates, copy_mode=body.copy_mode, user_id=user.id,
     )
     return reports.title_build_dict(row)
 
 
-@app.get("/api/titles", dependencies=[Depends(require_key)])
-def list_title_builds(session=Depends(get_session)):
+@app.get("/api/titles")
+def list_title_builds(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import TitleBuild
 
-    rows = session.scalars(select(TitleBuild).order_by(TitleBuild.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(TitleBuild).where(TitleBuild.user_id == user.id)
+        .order_by(TitleBuild.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "keyword_report_id": r.keyword_report_id,
              "candidates": len((r.result or {}).get("candidates") or []),
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/titles/{build_id}", dependencies=[Depends(require_key)])
-def get_title_build(build_id: str, session=Depends(get_session)):
+@app.get("/api/titles/{build_id}")
+def get_title_build(build_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import TitleBuild
 
     r = session.get(TitleBuild, build_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Title build not found")
     return reports.title_build_dict(r)
 
@@ -381,34 +481,38 @@ class ListingBuildRequest(BaseModel):
     max_bullets: int = Field(default=5, ge=3, le=8)
 
 
-@app.post("/api/listings", dependencies=[Depends(require_key)])
-def create_listing_build(body: ListingBuildRequest):
+@app.post("/api/listings")
+def create_listing_build(body: ListingBuildRequest, user: User = Depends(require_user)):
     from app import reports
 
     row = _run(
         reports.create_listing_build, body.keyword_report_id, title_build_id=body.title_build_id,
         category_report_id=body.category_report_id, copy_mode=body.copy_mode, max_bullets=body.max_bullets,
+        user_id=user.id,
     )
     return reports.listing_build_dict(row)
 
 
-@app.get("/api/listings", dependencies=[Depends(require_key)])
-def list_listing_builds(session=Depends(get_session)):
+@app.get("/api/listings")
+def list_listing_builds(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import ListingBuild
 
-    rows = session.scalars(select(ListingBuild).order_by(ListingBuild.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(ListingBuild).where(ListingBuild.user_id == user.id)
+        .order_by(ListingBuild.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "keyword_report_id": r.keyword_report_id, "copy_mode": r.copy_mode,
              "backend_keywords": len((r.result or {}).get("backend_keywords") or []),
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/listings/{build_id}", dependencies=[Depends(require_key)])
-def get_listing_build(build_id: str, session=Depends(get_session)):
+@app.get("/api/listings/{build_id}")
+def get_listing_build(build_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import ListingBuild
 
     r = session.get(ListingBuild, build_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Listing build not found")
     return reports.listing_build_dict(r)
 
@@ -430,29 +534,29 @@ class AITestRequest(BaseModel):
     ollama_base_url: str | None = None
 
 
-@app.get("/api/ai-settings", dependencies=[Depends(require_key)])
-def get_ai_settings():
+@app.get("/api/ai-settings")
+def get_ai_settings(user: User = Depends(require_user)):
     from app.ai import settings_store
 
-    return settings_store.get_public()
+    return settings_store.get_public(user.id)
 
 
-@app.put("/api/ai-settings", dependencies=[Depends(require_key)])
-def save_ai_settings(body: AISettingsRequest):
+@app.put("/api/ai-settings")
+def save_ai_settings(body: AISettingsRequest, user: User = Depends(require_user)):
     from app.ai import settings_store
 
     return _run(
-        settings_store.save, body.provider, api_key=body.api_key, model=body.model,
+        settings_store.save, user.id, body.provider, api_key=body.api_key, model=body.model,
         ollama_base_url=body.ollama_base_url, clear_api_key=body.clear_api_key,
     )
 
 
-@app.post("/api/ai-settings/test", dependencies=[Depends(require_key)])
-def test_ai_settings(body: AITestRequest):
+@app.post("/api/ai-settings/test")
+def test_ai_settings(body: AITestRequest, user: User = Depends(require_user)):
     from app.ai import client as ai_client
     from app.ai import settings_store
 
-    api_key = body.api_key or settings_store.get_saved_api_key_for(body.provider)
+    api_key = body.api_key or settings_store.get_saved_api_key_for(user.id, body.provider)
     reply = _run(
         ai_client.test_connection, provider=body.provider, api_key=api_key,
         model=body.model, ollama_base_url=body.ollama_base_url,
@@ -467,32 +571,36 @@ class ComplianceCheckRequest(BaseModel):
     raw_text: str | None = None
 
 
-@app.post("/api/compliance", dependencies=[Depends(require_key)])
-def create_compliance_check(body: ComplianceCheckRequest):
+@app.post("/api/compliance")
+def create_compliance_check(body: ComplianceCheckRequest, user: User = Depends(require_user)):
     from app import reports
 
-    row = _run(reports.create_compliance_check, listing_build_id=body.listing_build_id, raw_text=body.raw_text)
+    row = _run(reports.create_compliance_check, listing_build_id=body.listing_build_id,
+               raw_text=body.raw_text, user_id=user.id)
     return reports.compliance_check_dict(row)
 
 
-@app.get("/api/compliance", dependencies=[Depends(require_key)])
-def list_compliance_checks(session=Depends(get_session)):
+@app.get("/api/compliance")
+def list_compliance_checks(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import ComplianceCheck
 
-    rows = session.scalars(select(ComplianceCheck).order_by(ComplianceCheck.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(ComplianceCheck).where(ComplianceCheck.user_id == user.id)
+        .order_by(ComplianceCheck.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "listing_build_id": r.listing_build_id,
              "source": "listing" if r.listing_build_id else "pasted text",
              "passed": bool((r.result or {}).get("passed")),
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/compliance/{check_id}", dependencies=[Depends(require_key)])
-def get_compliance_check(check_id: str, session=Depends(get_session)):
+@app.get("/api/compliance/{check_id}")
+def get_compliance_check(check_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import ComplianceCheck
 
     r = session.get(ComplianceCheck, check_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Compliance check not found")
     return reports.compliance_check_dict(r)
 
@@ -516,8 +624,8 @@ class LaunchPlanRequest(BaseModel):
     expanded_distribution: bool = False
 
 
-@app.post("/api/launch-plans", dependencies=[Depends(require_key)])
-def create_launch_plan(body: LaunchPlanRequest):
+@app.post("/api/launch-plans")
+def create_launch_plan(body: LaunchPlanRequest, user: User = Depends(require_user)):
     from app import reports
 
     row = _run(
@@ -525,28 +633,31 @@ def create_launch_plan(body: LaunchPlanRequest):
         marketplace=body.marketplace, format=body.format, list_price=body.list_price,
         launch_date=body.launch_date, royalty_option=body.royalty_option, file_size_mb=body.file_size_mb,
         page_count=body.page_count, ink_type=body.ink_type, color_tier=body.color_tier,
-        trim_size=body.trim_size, expanded_distribution=body.expanded_distribution,
+        trim_size=body.trim_size, expanded_distribution=body.expanded_distribution, user_id=user.id,
     )
     return reports.launch_plan_dict(row)
 
 
-@app.get("/api/launch-plans", dependencies=[Depends(require_key)])
-def list_launch_plans(session=Depends(get_session)):
+@app.get("/api/launch-plans")
+def list_launch_plans(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import LaunchPlan
 
-    rows = session.scalars(select(LaunchPlan).order_by(LaunchPlan.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(LaunchPlan).where(LaunchPlan.user_id == user.id)
+        .order_by(LaunchPlan.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "title": r.title, "marketplace": r.marketplace,
              "launch_date": (r.result or {}).get("launch_date"),
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/launch-plans/{plan_id}", dependencies=[Depends(require_key)])
-def get_launch_plan(plan_id: str, session=Depends(get_session)):
+@app.get("/api/launch-plans/{plan_id}")
+def get_launch_plan(plan_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import LaunchPlan
 
     r = session.get(LaunchPlan, plan_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Launch plan not found")
     return reports.launch_plan_dict(r)
 
@@ -561,44 +672,48 @@ class AdsExportRequest(BaseModel):
     max_keywords: int = Field(default=25, ge=1, le=100)
 
 
-@app.post("/api/ads-exports", dependencies=[Depends(require_key)])
-def create_ads_export(body: AdsExportRequest):
+@app.post("/api/ads-exports")
+def create_ads_export(body: AdsExportRequest, user: User = Depends(require_user)):
     from app import reports
 
     row = _run(
         reports.create_ads_export, body.keyword_report_id, campaign_name=body.campaign_name,
         daily_budget=body.daily_budget, sku_or_asin=body.sku_or_asin, max_keywords=body.max_keywords,
+        user_id=user.id,
     )
     return reports.ads_export_dict(row)
 
 
-@app.get("/api/ads-exports", dependencies=[Depends(require_key)])
-def list_ads_exports(session=Depends(get_session)):
+@app.get("/api/ads-exports")
+def list_ads_exports(session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import AdsExport
 
-    rows = session.scalars(select(AdsExport).order_by(AdsExport.created_at.desc()).limit(20)).all()
+    rows = session.scalars(
+        select(AdsExport).where(AdsExport.user_id == user.id)
+        .order_by(AdsExport.created_at.desc()).limit(20)
+    ).all()
     return [{"id": r.id, "keyword_report_id": r.keyword_report_id, "campaign_name": r.campaign_name,
              "keyword_count": (r.result or {}).get("keyword_count"),
              "created_at": r.created_at.isoformat()} for r in rows]
 
 
-@app.get("/api/ads-exports/{export_id}", dependencies=[Depends(require_key)])
-def get_ads_export(export_id: str, session=Depends(get_session)):
+@app.get("/api/ads-exports/{export_id}")
+def get_ads_export(export_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app import reports
     from app.models import AdsExport
 
     r = session.get(AdsExport, export_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Ads export not found")
     return reports.ads_export_dict(r)
 
 
-@app.get("/api/ads-exports/{export_id}/csv", dependencies=[Depends(require_key)])
-def download_ads_export_csv(export_id: str, session=Depends(get_session)):
+@app.get("/api/ads-exports/{export_id}/csv")
+def download_ads_export_csv(export_id: str, session=Depends(get_session), user: User = Depends(require_user)):
     from app.models import AdsExport
 
     r = session.get(AdsExport, export_id)
-    if r is None:
+    if r is None or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="Ads export not found")
     csv_text = (r.result or {}).get("csv") or ""
     filename = f"ads-export-{r.id}.csv"
@@ -621,44 +736,52 @@ class TrackedBookKeywordsRequest(BaseModel):
     keywords: List[str]
 
 
-@app.post("/api/tracked-books", dependencies=[Depends(require_key)])
-def add_tracked_book(body: TrackedBookRequest, session=Depends(get_session)):
-    t = _run(rank_tracker_pipeline.add_book, session, body.asin, body.mp, label=body.label, keywords=body.keywords)
+@app.post("/api/tracked-books")
+def add_tracked_book(body: TrackedBookRequest, session=Depends(get_session), user: User = Depends(require_user)):
+    t = _run(rank_tracker_pipeline.add_book, session, body.asin, body.mp, label=body.label,
+              keywords=body.keywords, user_id=user.id)
     session.flush()
     return {"asin": t.asin, "marketplace": t.marketplace, "label": t.label, "keywords": t.keywords,
             "active": t.active}
 
 
-@app.get("/api/tracked-books", dependencies=[Depends(require_key)])
-def list_tracked_books(mp: str | None = None, session=Depends(get_session)):
-    return _run(rank_tracker_pipeline.list_books, session, mp)
+@app.get("/api/tracked-books")
+def list_tracked_books(mp: str | None = None, session=Depends(get_session), user: User = Depends(require_user)):
+    return _run(rank_tracker_pipeline.list_books, session, mp, user_id=user.id)
 
 
-@app.delete("/api/tracked-books/{asin}", dependencies=[Depends(require_key)])
-def remove_tracked_book(asin: str, mp: str = "US", session=Depends(get_session)):
-    removed = _run(rank_tracker_pipeline.remove_book, session, asin, mp)
+@app.delete("/api/tracked-books/{asin}")
+def remove_tracked_book(asin: str, mp: str = "US", session=Depends(get_session),
+                         user: User = Depends(require_user)):
+    removed = _run(rank_tracker_pipeline.remove_book, session, asin, mp, user_id=user.id)
     if not removed:
         raise HTTPException(status_code=404, detail="That book is not on the Rank Tracker watchlist")
     return {"removed": True}
 
 
-@app.put("/api/tracked-books/{asin}/keywords", dependencies=[Depends(require_key)])
+@app.put("/api/tracked-books/{asin}/keywords")
 def set_tracked_book_keywords(asin: str, body: TrackedBookKeywordsRequest, mp: str = "US",
-                               session=Depends(get_session)):
-    t = _run(rank_tracker_pipeline.set_keywords, session, asin, mp, body.keywords)
+                               session=Depends(get_session), user: User = Depends(require_user)):
+    t = _run(rank_tracker_pipeline.set_keywords, session, asin, mp, body.keywords, user_id=user.id)
     if t is None:
         raise HTTPException(status_code=404, detail="That book is not on the Rank Tracker watchlist")
     return {"asin": t.asin, "marketplace": t.marketplace, "keywords": t.keywords}
 
 
-@app.post("/api/tracked-books/{asin}/run", dependencies=[Depends(require_key)])
-def run_tracked_book(asin: str, mp: str = "US", session=Depends(get_session)):
-    return _run(rank_tracker_pipeline.run_tracking_pass, session, asin, mp)
+@app.post("/api/tracked-books/{asin}/run")
+def run_tracked_book(asin: str, mp: str = "US", session=Depends(get_session), user: User = Depends(require_user)):
+    return _run(rank_tracker_pipeline.run_tracking_pass, session, asin, mp, user_id=user.id)
 
 
-@app.get("/api/tracked-books/{asin}/history", dependencies=[Depends(require_key)])
+@app.get("/api/tracked-books/{asin}/history")
 def tracked_book_history(asin: str, mp: str = "US", keyword: str | None = None,
-                          days: int = Query(90, ge=1, le=730), session=Depends(get_session)):
+                          days: int = Query(90, ge=1, le=730), session=Depends(get_session),
+                          user: User = Depends(require_user)):
+    # Rank-check results are a fact about Amazon's search results, not user-owned data, but we
+    # still require the caller to have this book on their own watchlist before showing its history.
+    owns = _run(rank_tracker_pipeline.list_books, session, mp, active_only=False, user_id=user.id)
+    if not any(b["asin"] == asin.strip().upper() for b in owns):
+        raise HTTPException(status_code=404, detail="That book is not on the Rank Tracker watchlist")
     return _run(rank_tracker_pipeline.rank_history, session, asin, mp, keyword=keyword, days=days)
 
 

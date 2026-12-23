@@ -1,12 +1,14 @@
-"""Reads/writes the single-row AISettings table -- the user's chosen AI provider, model, API
-key, and (for Ollama) base URL, set from the Settings screen and reused by Title Builder /
-Listing Builder's "ai_assisted" copy mode.
+"""Reads/writes the AISettings table -- one row per account, holding that account's chosen AI
+provider, model, API key, and (for Ollama) base URL, set from the Settings screen and reused by
+Title Builder / Listing Builder's "ai_assisted" copy mode. Stage 6: each user brings their own
+provider/key (per Jahid's choice), so every function here takes the acting user's id and only
+ever touches that one row.
 
 Two read functions exist on purpose:
-  - get_public(): safe to return from an API endpoint -- never includes the raw API key, only
-    whether one is set.
-  - get_secret(): internal use only (app.reports, when actually calling the AI provider) --
-    includes the raw API key. Never pass this dict back out through a FastAPI response model.
+  - get_public(user_id): safe to return from an API endpoint -- never includes the raw API key,
+    only whether one is set.
+  - get_secret(user_id): internal use only (app.reports, when actually calling the AI provider)
+    -- includes the raw API key. Never pass this dict back out through a FastAPI response model.
 """
 from app.ai.client import DEFAULT_MODELS, PROVIDERS
 from app.db import session_scope
@@ -14,12 +16,10 @@ from app.models import AISettings
 
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
 
-_SINGLETON_ID = 1
 
-
-def get_public() -> dict:
+def get_public(user_id: int) -> dict:
     with session_scope() as s:
-        row = s.get(AISettings, _SINGLETON_ID)
+        row = s.get(AISettings, user_id)
         if row is None:
             return {
                 "provider": None, "model": None,
@@ -33,9 +33,9 @@ def get_public() -> dict:
         }
 
 
-def get_secret() -> dict:
+def get_secret(user_id: int) -> dict:
     with session_scope() as s:
-        row = s.get(AISettings, _SINGLETON_ID)
+        row = s.get(AISettings, user_id)
         if row is None:
             return {
                 "provider": None, "model": None, "api_key": None,
@@ -49,25 +49,26 @@ def get_secret() -> dict:
         }
 
 
-def get_saved_api_key_for(provider: str) -> str | None:
-    """The saved API key, but only if it actually belongs to `provider` -- the settings row is
-    a single provider slot, so a saved OpenAI key must never be handed back for a Claude/Ollama
-    request just because the caller didn't supply one. Used by the "Test connection" endpoint,
-    which lets the caller try a provider/key combination before saving it."""
-    secret = get_secret()
+def get_saved_api_key_for(user_id: int, provider: str) -> str | None:
+    """The saved API key for this user, but only if it actually belongs to `provider` -- the
+    settings row is a single provider slot per account, so a saved OpenAI key must never be
+    handed back for a Claude/Ollama request just because the caller didn't supply one. Used by
+    the "Test connection" endpoint, which lets the caller try a provider/key combination before
+    saving it."""
+    secret = get_secret(user_id)
     if secret.get("provider") != provider:
         return None
     return secret.get("api_key")
 
 
-def save(provider: str, api_key: str | None = None, model: str | None = None,
+def save(user_id: int, provider: str, api_key: str | None = None, model: str | None = None,
          ollama_base_url: str | None = None, clear_api_key: bool = False) -> dict:
     if provider not in PROVIDERS:
         raise ValueError(f"provider must be one of {sorted(PROVIDERS)}.")
     with session_scope() as s:
-        row = s.get(AISettings, _SINGLETON_ID)
+        row = s.get(AISettings, user_id)
         if row is None:
-            row = AISettings(id=_SINGLETON_ID)
+            row = AISettings(user_id=user_id)
             s.add(row)
         row.provider = provider
         if clear_api_key:
@@ -82,4 +83,4 @@ def save(provider: str, api_key: str | None = None, model: str | None = None,
             row.ollama_base_url = ollama_base_url.strip() or DEFAULT_OLLAMA_BASE_URL
         elif not row.ollama_base_url:
             row.ollama_base_url = DEFAULT_OLLAMA_BASE_URL
-    return get_public()
+    return get_public(user_id)

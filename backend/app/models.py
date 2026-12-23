@@ -21,6 +21,30 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class User(Base):
+    """A Proghive KDP Suite account (Stage 6: SaaS layer). Every resource below -- keyword
+    reports, every builder/report table, the rank-tracker watchlist, AI settings -- belongs to
+    exactly one user via its user_id, so each account only ever sees its own data. A user can
+    sign in with a password, Google, or both (password_hash and google_sub are each nullable so
+    either path alone is enough). role gates the admin section ("owner" | "admin" | "user");
+    plan is a placeholder for future plan/usage limits -- nothing is enforced on it yet, every
+    plan is free during beta, per standing product decision. stripe_customer_id/
+    stripe_subscription_id are reserved for when billing is actually wired up."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
+    role: Mapped[str] = mapped_column(String(16), default="user")  # "owner" | "admin" | "user"
+    plan: Mapped[str] = mapped_column(String(16), default="free")  # "free" | "pro" -- not enforced yet
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(255))
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Book(Base):
     __tablename__ = "books"
     __table_args__ = (UniqueConstraint("asin", "marketplace", name="uq_book_asin_mp"),)
@@ -122,6 +146,7 @@ class KeywordReport(Base):
     __tablename__ = "keyword_reports"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     title: Mapped[str] = mapped_column(Text)
     subtitle: Mapped[str | None] = mapped_column(Text)
     marketplace: Mapped[str] = mapped_column(String(4))
@@ -141,6 +166,7 @@ class CompetitorReport(Base):
     __tablename__ = "competitor_reports"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     keyword: Mapped[str] = mapped_column(Text)
     marketplace: Mapped[str] = mapped_column(String(4))
     depth: Mapped[str] = mapped_column(String(8))
@@ -159,6 +185,7 @@ class CategoryReport(Base):
     __tablename__ = "category_reports"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     title: Mapped[str] = mapped_column(Text)
     subtitle: Mapped[str | None] = mapped_column(Text)
     marketplace: Mapped[str] = mapped_column(String(4))
@@ -178,6 +205,7 @@ class NicheReport(Base):
     __tablename__ = "niche_reports"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     niches: Mapped[list] = mapped_column(JSON)  # [{"title": ..., "subtitle": ...}, ...] as submitted
     marketplace: Mapped[str] = mapped_column(String(4))
     depth: Mapped[str] = mapped_column(String(8), default="quick")
@@ -197,6 +225,7 @@ class PlanReport(Base):
     __tablename__ = "plan_reports"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     niche_report_id: Mapped[str] = mapped_column(String(36), index=True)
     idea_index: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(Text)
@@ -221,6 +250,7 @@ class PricingCalculation(Base):
     __tablename__ = "pricing_calculations"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     format: Mapped[str] = mapped_column(String(16))  # ebook, paperback, hardcover
     marketplace: Mapped[str] = mapped_column(String(4))
     inputs: Mapped[dict] = mapped_column(JSON)
@@ -238,6 +268,7 @@ class TitleBuild(Base):
     __tablename__ = "title_builds"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     keyword_report_id: Mapped[str] = mapped_column(String(36))
     result: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
@@ -254,6 +285,7 @@ class ListingBuild(Base):
     __tablename__ = "listing_builds"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     keyword_report_id: Mapped[str] = mapped_column(String(36))
     title_build_id: Mapped[str | None] = mapped_column(String(36))
     category_report_id: Mapped[str | None] = mapped_column(String(36))
@@ -274,6 +306,7 @@ class ComplianceCheck(Base):
     __tablename__ = "compliance_checks"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     listing_build_id: Mapped[str | None] = mapped_column(String(36))
     raw_text: Mapped[str | None] = mapped_column(Text)
     result: Mapped[dict | None] = mapped_column(JSON)
@@ -286,9 +319,14 @@ class TrackedBook(Base):
     of keywords whose search-results position gets checked daily alongside the BSR refresh."""
 
     __tablename__ = "tracked_books"
-    __table_args__ = (UniqueConstraint("asin", "marketplace", name="uq_tracked_book_asin_mp"),)
+    # Stage 6: uniqueness is per account now, not global -- two different users can each track
+    # the same real-world book independently (their own label/keywords/history for it).
+    __table_args__ = (
+        UniqueConstraint("user_id", "asin", "marketplace", name="uq_tracked_book_user_asin_mp"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     asin: Mapped[str] = mapped_column(String(16), index=True)
     marketplace: Mapped[str] = mapped_column(String(4), index=True)
     label: Mapped[str | None] = mapped_column(String(255))
@@ -324,6 +362,7 @@ class LaunchPlan(Base):
     __tablename__ = "launch_plans"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     title: Mapped[str] = mapped_column(Text)
     subtitle: Mapped[str | None] = mapped_column(Text)
     category: Mapped[str | None] = mapped_column(String(255))
@@ -342,6 +381,7 @@ class AdsExport(Base):
     __tablename__ = "ads_exports"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     keyword_report_id: Mapped[str] = mapped_column(String(36))
     campaign_name: Mapped[str] = mapped_column(String(255))
     result: Mapped[dict | None] = mapped_column(JSON)
@@ -349,15 +389,17 @@ class AdsExport(Base):
 
 
 class AISettings(Base):
-    """Single-row table (id is always 1) holding the user's AI-provider configuration for
-    Title Builder / Listing Builder's "ai_assisted" copy mode -- set from the Settings screen.
-    The API key is stored as plain text in this local database (this project has no other
-    secrets store) and is sent only to the chosen provider's own API; app.ai.settings_store's
-    get_public() never returns it to the browser, only whether one is set."""
+    """One account's AI-provider configuration for Title Builder / Listing Builder's
+    "ai_assisted" copy mode -- set from the Settings screen. Stage 6: each user brings their
+    own provider/key (per Jahid's choice), so this is one row per account, keyed directly by
+    user_id -- not the single global row it was pre-Stage-6. The API key is stored as plain
+    text in this local database (this project has no other secrets store) and is sent only to
+    the chosen provider's own API; app.ai.settings_store's get_public() never returns it to the
+    browser, only whether one is set."""
 
     __tablename__ = "ai_settings"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     provider: Mapped[str | None] = mapped_column(String(16))  # "openai" | "anthropic" | "ollama"
     api_key: Mapped[str | None] = mapped_column(Text)
     model: Mapped[str | None] = mapped_column(String(128))

@@ -2,8 +2,10 @@
 
   python -m app.cli init-db
   python -m app.cli smoke --mp US --q "gardening for beginners"
+  python -m app.cli create-owner-account --email jahid@proghive.com
 """
 import argparse
+import getpass
 import json
 
 from app import services
@@ -494,6 +496,33 @@ def ads_export(keyword_report_id: str, campaign_name: str | None, daily_budget: 
         print("NOTE:", n)
 
 
+def create_owner_account(email: str, password: str | None) -> None:
+    """One-off Stage 6 setup step: creates the first ("owner") account and attaches every
+    pre-existing report/build/watchlist row (everything created before user accounts existed)
+    to it, so nothing already in the database becomes orphaned once accounts are enforced.
+    Run this once, right after deploying Stage 6, before anyone logs in."""
+    from app.auth import service
+
+    if not password:
+        password = getpass.getpass("Password for the new owner account: ")
+        confirm = getpass.getpass("Confirm password: ")
+        if password != confirm:
+            print("FAILED: passwords did not match.")
+            return
+    try:
+        result = service.create_owner_account(email, password)
+    except ValueError as exc:
+        print("FAILED:", exc)
+        return
+    print(f"Owner account created: {result['email']} (user_id={result['user_id']})")
+    if result["backfilled"]:
+        print("Existing data attached to this account:")
+        for table, count in result["backfilled"].items():
+            print(f"  {table}: {count} row(s)")
+    else:
+        print("No pre-existing rows needed backfilling.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -617,6 +646,10 @@ def main() -> None:
     ae.add_argument("--sku", default=None, dest="sku_or_asin")
     ae.add_argument("--max-keywords", type=int, default=25, dest="max_keywords")
     ae.add_argument("--out", default=None)
+    coa = sub.add_parser("create-owner-account")
+    coa.add_argument("--email", required=True)
+    coa.add_argument("--password", default=None,
+                      help="Omit to be prompted (safer -- keeps it out of shell history).")
     args = parser.parse_args()
     if args.cmd == "init-db":
         init_db()
@@ -671,6 +704,8 @@ def main() -> None:
     elif args.cmd == "ads-export":
         ads_export(args.keyword_report_id, args.campaign_name, args.daily_budget, args.sku_or_asin,
                    args.max_keywords, args.out)
+    elif args.cmd == "create-owner-account":
+        create_owner_account(args.email, args.password)
 
 
 if __name__ == "__main__":

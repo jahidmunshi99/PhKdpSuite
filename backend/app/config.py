@@ -10,6 +10,20 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     admin_api_key: str = "change-me-to-a-long-random-string"
 
+    # ---------- Stage 6: user accounts / auth ----------
+    # Signs/verifies the JWTs issued at login (email/password or Google). Change this (and every
+    # issued token becomes invalid at once) if it's ever suspected to have leaked.
+    jwt_secret: str = "change-me-to-a-long-random-string-too"
+    jwt_algorithm: str = "HS256"
+    jwt_expires_minutes: int = 60 * 24 * 14  # 14 days
+    # Google OAuth "Sign in with Google" client ID (from Google Cloud Console -- an OAuth 2.0
+    # Client ID of type "Web application"). Required only to accept Google sign-in; email/
+    # password accounts work without it. Leave blank to disable the Google sign-in path.
+    google_client_id: str = ""
+    # The `kdp_session` cookie the backend sets on login is marked Secure by default, so
+    # browsers only ever send it over HTTPS. Set to false only for local http:// development.
+    cookie_secure: bool = True
+
     min_request_interval: float = 6.0
     max_request_jitter: float = 4.0
     request_timeout: float = 20.0

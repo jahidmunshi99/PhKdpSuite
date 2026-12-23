@@ -49,12 +49,14 @@ def _tracked_dict(session: Session, t: TrackedBook) -> dict:
 # ---------- Watchlist management ----------
 
 def add_book(session: Session, asin: str, mp_code: str, label: str | None = None,
-             keywords: list[str] | None = None) -> TrackedBook:
+             keywords: list[str] | None = None, user_id: int | None = None) -> TrackedBook:
     mp = get_marketplace(mp_code)
     asin = asin.strip().upper()
     keywords = _clean_keywords(keywords or [])
     existing = session.scalar(
-        select(TrackedBook).where(TrackedBook.asin == asin, TrackedBook.marketplace == mp.code)
+        select(TrackedBook).where(
+            TrackedBook.asin == asin, TrackedBook.marketplace == mp.code, TrackedBook.user_id == user_id,
+        )
     )
     if existing is not None:
         existing.active = True
@@ -64,18 +66,20 @@ def add_book(session: Session, asin: str, mp_code: str, label: str | None = None
             existing.keywords = _clean_keywords(list(dict.fromkeys(existing.keywords + keywords)))
         return existing
     tracked = TrackedBook(id=str(uuid.uuid4()), asin=asin, marketplace=mp.code, label=label or None,
-                          keywords=keywords, active=True)
+                          keywords=keywords, active=True, user_id=user_id)
     session.add(tracked)
     return tracked
 
 
-def remove_book(session: Session, asin: str, mp_code: str) -> bool:
+def remove_book(session: Session, asin: str, mp_code: str, user_id: int | None = None) -> bool:
     """Returns True only if this call actually deactivated a currently-active book -- removing
     an already-inactive (or never-tracked) book reports nothing-to-do rather than success."""
     mp = get_marketplace(mp_code)
     asin = asin.strip().upper()
     tracked = session.scalar(
-        select(TrackedBook).where(TrackedBook.asin == asin, TrackedBook.marketplace == mp.code)
+        select(TrackedBook).where(
+            TrackedBook.asin == asin, TrackedBook.marketplace == mp.code, TrackedBook.user_id == user_id,
+        )
     )
     if tracked is None or not tracked.active:
         return False
@@ -83,11 +87,14 @@ def remove_book(session: Session, asin: str, mp_code: str) -> bool:
     return True
 
 
-def set_keywords(session: Session, asin: str, mp_code: str, keywords: list[str]) -> TrackedBook | None:
+def set_keywords(session: Session, asin: str, mp_code: str, keywords: list[str],
+                  user_id: int | None = None) -> TrackedBook | None:
     mp = get_marketplace(mp_code)
     asin = asin.strip().upper()
     tracked = session.scalar(
-        select(TrackedBook).where(TrackedBook.asin == asin, TrackedBook.marketplace == mp.code)
+        select(TrackedBook).where(
+            TrackedBook.asin == asin, TrackedBook.marketplace == mp.code, TrackedBook.user_id == user_id,
+        )
     )
     if tracked is None:
         return None
@@ -95,8 +102,9 @@ def set_keywords(session: Session, asin: str, mp_code: str, keywords: list[str])
     return tracked
 
 
-def list_books(session: Session, mp_code: str | None = None, active_only: bool = True) -> list[dict]:
-    stmt = select(TrackedBook)
+def list_books(session: Session, mp_code: str | None = None, active_only: bool = True,
+                user_id: int | None = None) -> list[dict]:
+    stmt = select(TrackedBook).where(TrackedBook.user_id == user_id)
     if mp_code:
         mp = get_marketplace(mp_code)
         stmt = stmt.where(TrackedBook.marketplace == mp.code)
@@ -128,14 +136,16 @@ def capture_keyword_rank(session: Session, asin: str, mp_code: str, keyword: str
     }
 
 
-def run_tracking_pass(session: Session, asin: str, mp_code: str) -> dict:
+def run_tracking_pass(session: Session, asin: str, mp_code: str, user_id: int | None = None) -> dict:
     """Refresh one tracked book now: a fresh BSR/price/review fetch plus a rank check for every
     keyword on its watchlist. Used both by the 'track-run' CLI/API for an immediate manual
     check, and by the daily Celery beat job looping over the whole watchlist."""
     mp = get_marketplace(mp_code)
     asin = asin.strip().upper()
     tracked = session.scalar(
-        select(TrackedBook).where(TrackedBook.asin == asin, TrackedBook.marketplace == mp.code)
+        select(TrackedBook).where(
+            TrackedBook.asin == asin, TrackedBook.marketplace == mp.code, TrackedBook.user_id == user_id,
+        )
     )
     if tracked is None:
         raise ValueError(f"{asin} ({mp.code}) is not on the Rank Tracker watchlist.")

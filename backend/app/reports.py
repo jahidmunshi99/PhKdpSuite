@@ -22,7 +22,8 @@ from app.plans import pipeline as plan_pipeline
 from app.titles import pipeline as titles_pipeline
 
 
-def create_report(title: str, subtitle: str, marketplace: str, depth: str) -> KeywordReport:
+def create_report(title: str, subtitle: str, marketplace: str, depth: str,
+                   user_id: int | None = None) -> KeywordReport:
     title = " ".join(title.split())
     subtitle = " ".join((subtitle or "").split())
     if len(title) < 3:
@@ -30,8 +31,8 @@ def create_report(title: str, subtitle: str, marketplace: str, depth: str) -> Ke
     if depth not in pipeline.DEPTHS:
         raise ValueError("Depth must be 'quick' or 'deep'.")
     mp = get_marketplace(marketplace).code
-    report = KeywordReport(id=str(uuid.uuid4()), title=title, subtitle=subtitle or None, marketplace=mp,
-                           depth=depth, status="queued", progress=0, stage="Waiting to start")
+    report = KeywordReport(id=str(uuid.uuid4()), user_id=user_id, title=title, subtitle=subtitle or None,
+                           marketplace=mp, depth=depth, status="queued", progress=0, stage="Waiting to start")
     with session_scope() as s:
         s.add(report)
     return report
@@ -74,15 +75,16 @@ def report_dict(r: KeywordReport) -> dict:
 
 # ---------- Competitor Analyzer ----------
 
-def create_competitor_report(keyword: str, marketplace: str, depth: str) -> CompetitorReport:
+def create_competitor_report(keyword: str, marketplace: str, depth: str,
+                              user_id: int | None = None) -> CompetitorReport:
     keyword = " ".join((keyword or "").split())
     if len(keyword) < 2:
         raise ValueError("Please enter a keyword or niche to analyse.")
     if depth not in competitor_pipeline.DEPTHS:
         raise ValueError("Depth must be 'quick' or 'deep'.")
     mp = get_marketplace(marketplace).code
-    report = CompetitorReport(id=str(uuid.uuid4()), keyword=keyword, marketplace=mp, depth=depth,
-                              status="queued", progress=0, stage="Waiting to start")
+    report = CompetitorReport(id=str(uuid.uuid4()), user_id=user_id, keyword=keyword, marketplace=mp,
+                              depth=depth, status="queued", progress=0, stage="Waiting to start")
     with session_scope() as s:
         s.add(report)
     return report
@@ -128,7 +130,8 @@ def competitor_report_dict(r: CompetitorReport) -> dict:
 
 # ---------- Category Finder ----------
 
-def create_category_report(title: str, subtitle: str, marketplace: str, depth: str) -> CategoryReport:
+def create_category_report(title: str, subtitle: str, marketplace: str, depth: str,
+                            user_id: int | None = None) -> CategoryReport:
     title = " ".join((title or "").split())
     subtitle = " ".join((subtitle or "").split())
     if len(title) < 3:
@@ -136,8 +139,8 @@ def create_category_report(title: str, subtitle: str, marketplace: str, depth: s
     if depth not in category_pipeline.DEPTHS:
         raise ValueError("Depth must be 'quick' or 'deep'.")
     mp = get_marketplace(marketplace).code
-    report = CategoryReport(id=str(uuid.uuid4()), title=title, subtitle=subtitle or None, marketplace=mp,
-                            depth=depth, status="queued", progress=0, stage="Waiting to start")
+    report = CategoryReport(id=str(uuid.uuid4()), user_id=user_id, title=title, subtitle=subtitle or None,
+                            marketplace=mp, depth=depth, status="queued", progress=0, stage="Waiting to start")
     with session_scope() as s:
         s.add(report)
     return report
@@ -184,7 +187,8 @@ def category_report_dict(r: CategoryReport) -> dict:
 
 # ---------- Niche Finder ----------
 
-def create_niche_report(niches: list[dict], marketplace: str, depth: str) -> NicheReport:
+def create_niche_report(niches: list[dict], marketplace: str, depth: str,
+                         user_id: int | None = None) -> NicheReport:
     cleaned = []
     for idea in niches or []:
         title = " ".join((idea.get("title") or "").split())
@@ -200,7 +204,7 @@ def create_niche_report(niches: list[dict], marketplace: str, depth: str) -> Nic
     if depth not in niche_pipeline.DEPTHS:
         raise ValueError("Depth must be 'quick' or 'deep'.")
     mp = get_marketplace(marketplace).code
-    report = NicheReport(id=str(uuid.uuid4()), niches=cleaned, marketplace=mp, depth=depth,
+    report = NicheReport(id=str(uuid.uuid4()), user_id=user_id, niches=cleaned, marketplace=mp, depth=depth,
                          status="queued", progress=0, stage="Waiting to start")
     with session_scope() as s:
         s.add(report)
@@ -247,13 +251,14 @@ def niche_report_dict(r: NicheReport) -> dict:
 
 # ---------- Book Planner ----------
 
-def create_plan_report(niche_report_id: str, idea_index: int, depth: str) -> PlanReport:
+def create_plan_report(niche_report_id: str, idea_index: int, depth: str,
+                        user_id: int | None = None) -> PlanReport:
     niche_report_id = (niche_report_id or "").strip()
     if not niche_report_id:
         raise ValueError("Please choose a Niche Finder report to plan from.")
     with session_scope() as s:
         nr = s.get(NicheReport, niche_report_id)
-        if nr is None:
+        if nr is None or (user_id is not None and nr.user_id != user_id):
             raise ValueError("That niche report was not found.")
         if nr.status != "done":
             raise ValueError("That niche report hasn't finished yet.")
@@ -273,9 +278,9 @@ def create_plan_report(niche_report_id: str, idea_index: int, depth: str) -> Pla
 
     if depth not in category_pipeline.DEPTHS:
         raise ValueError("Depth must be 'quick' or 'deep'.")
-    report = PlanReport(id=str(uuid.uuid4()), niche_report_id=niche_report_id, idea_index=idea_index,
-                       title=title, subtitle=subtitle or None, marketplace=marketplace, depth=depth,
-                       status="queued", progress=0, stage="Waiting to start")
+    report = PlanReport(id=str(uuid.uuid4()), user_id=user_id, niche_report_id=niche_report_id,
+                       idea_index=idea_index, title=title, subtitle=subtitle or None, marketplace=marketplace,
+                       depth=depth, status="queued", progress=0, stage="Waiting to start")
     with session_scope() as s:
         s.add(report)
     return report
@@ -328,9 +333,12 @@ def plan_report_dict(r: PlanReport) -> dict:
 
 # ---------- Stage 4: Pricing Calculator ----------
 
-def _median_price_from_niche(session_scope_obj, niche_report_id: str, idea_index: int) -> float | None:
+def _median_price_from_niche(session_scope_obj, niche_report_id: str, idea_index: int,
+                              user_id: int | None = None) -> float | None:
     nr = session_scope_obj.get(NicheReport, niche_report_id)
     if nr is None or nr.status != "done":
+        return None
+    if user_id is not None and nr.user_id != user_id:
         return None
     niches = (nr.result or {}).get("niches") or []
     if idea_index < 0 or idea_index >= len(niches):
@@ -339,9 +347,12 @@ def _median_price_from_niche(session_scope_obj, niche_report_id: str, idea_index
     return summary.get("median_price")
 
 
-def _median_price_from_competitor_report(session_scope_obj, competitor_report_id: str) -> float | None:
+def _median_price_from_competitor_report(session_scope_obj, competitor_report_id: str,
+                                           user_id: int | None = None) -> float | None:
     cr = session_scope_obj.get(CompetitorReport, competitor_report_id)
     if cr is None or cr.status != "done":
+        return None
+    if user_id is not None and cr.user_id != user_id:
         return None
     return ((cr.result or {}).get("summary") or {}).get("median_price")
 
@@ -351,13 +362,14 @@ def create_pricing_calculation(
     file_size_mb: float = 1.0, page_count: int | None = None, ink_type: str = "black",
     color_tier: str | None = None, trim_size: str = "regular", expanded_distribution: bool = False,
     niche_report_id: str | None = None, idea_index: int | None = None, competitor_report_id: str | None = None,
+    user_id: int | None = None,
 ) -> PricingCalculation:
     market_median_price = None
     with session_scope() as s:
         if niche_report_id and idea_index is not None:
-            market_median_price = _median_price_from_niche(s, niche_report_id, idea_index)
+            market_median_price = _median_price_from_niche(s, niche_report_id, idea_index, user_id)
         elif competitor_report_id:
-            market_median_price = _median_price_from_competitor_report(s, competitor_report_id)
+            market_median_price = _median_price_from_competitor_report(s, competitor_report_id, user_id)
 
     inputs = {
         "format": format, "marketplace": marketplace, "list_price": list_price, "royalty_option": royalty_option,
@@ -373,8 +385,8 @@ def create_pricing_calculation(
         page_count=page_count, ink_type=ink_type, color_tier=color_tier, trim_size=trim_size,
         expanded_distribution=expanded_distribution, market_median_price=market_median_price,
     )
-    row = PricingCalculation(id=str(uuid.uuid4()), format=format, marketplace=marketplace.upper(),
-                             inputs=inputs, result=result)
+    row = PricingCalculation(id=str(uuid.uuid4()), user_id=user_id, format=format,
+                             marketplace=marketplace.upper(), inputs=inputs, result=result)
     with session_scope() as s:
         s.add(row)
     return row
@@ -390,21 +402,24 @@ def pricing_calculation_dict(r: PricingCalculation) -> dict:
 
 # ---------- Title Builder ----------
 
-def _ai_config_for_generation() -> dict | None:
-    """The currently-saved AI provider config (including the raw API key), for passing into
+def _ai_config_for_generation(user_id: int | None) -> dict | None:
+    """This user's saved AI provider config (including the raw API key), for passing into
     titles_pipeline.generate()/listings_pipeline.generate()'s ai_assisted mode. Returns None if
-    no provider has been configured yet -- the pipelines treat that as "not configured"."""
-    secret = ai_settings_store.get_secret()
+    no user_id is given, or that user hasn't configured a provider yet -- the pipelines treat
+    either case as "not configured"."""
+    if user_id is None:
+        return None
+    secret = ai_settings_store.get_secret(user_id)
     if not secret.get("provider"):
         return None
     return secret
 
 
 def create_title_build(keyword_report_id: str, max_candidates: int = 10,
-                        copy_mode: str = "rule_based") -> TitleBuild:
+                        copy_mode: str = "rule_based", user_id: int | None = None) -> TitleBuild:
     with session_scope() as s:
         kr = s.get(KeywordReport, keyword_report_id)
-        if kr is None:
+        if kr is None or (user_id is not None and kr.user_id != user_id):
             raise ValueError("Keyword Research report not found.")
         if kr.status != "done":
             raise ValueError("Pick a Keyword Research report that has finished running.")
@@ -418,13 +433,13 @@ def create_title_build(keyword_report_id: str, max_candidates: int = 10,
     # maps it to a distinct status code from a plain input-validation ValueError.
     result = titles_pipeline.generate(
         report_result, max_candidates=max_candidates, copy_mode=copy_mode,
-        ai_config=_ai_config_for_generation() if copy_mode == "ai_assisted" else None,
+        ai_config=_ai_config_for_generation(user_id) if copy_mode == "ai_assisted" else None,
         book_title=book_title, book_subtitle=book_subtitle,
     )
     result["source"] = {
         "keyword_report_id": keyword_report_id, "book_title": book_title, "book_subtitle": book_subtitle,
     }
-    row = TitleBuild(id=str(uuid.uuid4()), keyword_report_id=keyword_report_id, result=result)
+    row = TitleBuild(id=str(uuid.uuid4()), user_id=user_id, keyword_report_id=keyword_report_id, result=result)
     with session_scope() as s:
         s.add(row)
     return row
@@ -439,10 +454,10 @@ def title_build_dict(r: TitleBuild) -> dict:
 
 def create_listing_build(keyword_report_id: str, title_build_id: str | None = None,
                           category_report_id: str | None = None, copy_mode: str = "rule_based",
-                          max_bullets: int = 5) -> ListingBuild:
+                          max_bullets: int = 5, user_id: int | None = None) -> ListingBuild:
     with session_scope() as s:
         kr = s.get(KeywordReport, keyword_report_id)
-        if kr is None:
+        if kr is None or (user_id is not None and kr.user_id != user_id):
             raise ValueError("Keyword Research report not found.")
         if kr.status != "done":
             raise ValueError("Pick a Keyword Research report that has finished running.")
@@ -452,7 +467,7 @@ def create_listing_build(keyword_report_id: str, title_build_id: str | None = No
         title, subtitle = book_title, book_subtitle or ""
         if title_build_id:
             tb = s.get(TitleBuild, title_build_id)
-            if tb is None:
+            if tb is None or (user_id is not None and tb.user_id != user_id):
                 raise ValueError("Title Builder result not found.")
             candidates = (tb.result or {}).get("candidates") or []
             if not candidates:
@@ -463,7 +478,7 @@ def create_listing_build(keyword_report_id: str, title_build_id: str | None = No
         category_result = None
         if category_report_id:
             cr = s.get(CategoryReport, category_report_id)
-            if cr is None:
+            if cr is None or (user_id is not None and cr.user_id != user_id):
                 raise ValueError("Category Finder report not found.")
             if cr.status != "done":
                 raise ValueError("Pick a Category Finder report that has finished running.")
@@ -476,15 +491,16 @@ def create_listing_build(keyword_report_id: str, title_build_id: str | None = No
     result = listings_pipeline.generate(
         report_result, title, subtitle, category_result=category_result,
         copy_mode=copy_mode, max_bullets=max_bullets,
-        ai_config=_ai_config_for_generation() if copy_mode == "ai_assisted" else None,
+        ai_config=_ai_config_for_generation(user_id) if copy_mode == "ai_assisted" else None,
     )
     result["source"] = {
         "keyword_report_id": keyword_report_id, "title_build_id": title_build_id,
         "category_report_id": category_report_id, "book_title": book_title, "book_subtitle": book_subtitle,
     }
     row = ListingBuild(
-        id=str(uuid.uuid4()), keyword_report_id=keyword_report_id, title_build_id=title_build_id,
-        category_report_id=category_report_id, copy_mode=copy_mode, result=result,
+        id=str(uuid.uuid4()), user_id=user_id, keyword_report_id=keyword_report_id,
+        title_build_id=title_build_id, category_report_id=category_report_id, copy_mode=copy_mode,
+        result=result,
     )
     with session_scope() as s:
         s.add(row)
@@ -499,12 +515,13 @@ def listing_build_dict(r: ListingBuild) -> dict:
     }
 
 
-def create_compliance_check(listing_build_id: str | None = None, raw_text: str | None = None) -> ComplianceCheck:
+def create_compliance_check(listing_build_id: str | None = None, raw_text: str | None = None,
+                             user_id: int | None = None) -> ComplianceCheck:
     listing_result = None
     if listing_build_id:
         with session_scope() as s:
             lb = s.get(ListingBuild, listing_build_id)
-            if lb is None:
+            if lb is None or (user_id is not None and lb.user_id != user_id):
                 raise ValueError("Listing Builder result not found.")
             listing_result = lb.result or {}
 
@@ -513,7 +530,7 @@ def create_compliance_check(listing_build_id: str | None = None, raw_text: str |
     # "failed" row, since nothing was actually generated.
     result = compliance_audit.generate(listing_result=listing_result, raw_text=raw_text)
     row = ComplianceCheck(
-        id=str(uuid.uuid4()), listing_build_id=listing_build_id,
+        id=str(uuid.uuid4()), user_id=user_id, listing_build_id=listing_build_id,
         raw_text=raw_text if listing_build_id is None else None, result=result,
     )
     with session_scope() as s:
@@ -543,6 +560,7 @@ def create_launch_plan(
     color_tier: str | None = None,
     trim_size: str = "regular",
     expanded_distribution: bool = False,
+    user_id: int | None = None,
 ) -> LaunchPlan:
     parsed_launch_date = None
     if launch_date:
@@ -562,7 +580,7 @@ def create_launch_plan(
         expanded_distribution=expanded_distribution,
     )
     row = LaunchPlan(
-        id=str(uuid.uuid4()), title=title, subtitle=subtitle, category=category,
+        id=str(uuid.uuid4()), user_id=user_id, title=title, subtitle=subtitle, category=category,
         marketplace=(marketplace or "US").upper(), result=result,
     )
     with session_scope() as s:
@@ -584,10 +602,11 @@ def create_ads_export(
     daily_budget: float = 10.0,
     sku_or_asin: str | None = None,
     max_keywords: int = 25,
+    user_id: int | None = None,
 ) -> AdsExport:
     with session_scope() as s:
         kr = s.get(KeywordReport, keyword_report_id)
-        if kr is None:
+        if kr is None or (user_id is not None and kr.user_id != user_id):
             raise ValueError("Keyword Research report not found.")
         if kr.status != "done":
             raise ValueError("Pick a Keyword Research report that has finished running.")
@@ -605,8 +624,8 @@ def create_ads_export(
         sku_or_asin=sku_or_asin, max_keywords=max_keywords,
     )
     row = AdsExport(
-        id=str(uuid.uuid4()), keyword_report_id=keyword_report_id, campaign_name=campaign_name,
-        result=result,
+        id=str(uuid.uuid4()), user_id=user_id, keyword_report_id=keyword_report_id,
+        campaign_name=campaign_name, result=result,
     )
     with session_scope() as s:
         s.add(row)

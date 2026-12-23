@@ -91,20 +91,49 @@ Stages 0–5 are fully built, tested, and live-verified against real Amazon data
 - **Stage 4** — Pricing Calculator, Title Builder, Listing Builder, Compliance Checker
 - **Stage 5** — Rank Tracker, Launch Planner, Ads export
 
-176/176 unit tests passing as of the last full run. Core pipeline is rule-based by default; an
+179/179 unit tests passing as of the last full run. Core pipeline is rule-based by default; an
 optional AI-assisted copy mode for Title Builder/Listing Builder was added 2026-12-23 (see the
 "AI integration" section above) — see `docs/architecture.md`.
 
-**Not yet started:** Stage 6 (SaaS layer — accounts, plans/limits, billing, admin panel,
-Proghive.com integration) and Stage 7 (ongoing backtesting/calibration against real sales data).
+**Stage 6 (SaaS layer) — backend done, frontend not started** (2026-12-23). Scoping/plan doc:
+`docs/stage6-saas-plan.md`. What's shipped on the backend:
 
-**Stage 6 is now scoped** (2026-12-23, planning only, no code yet) — see
-`docs/stage6-saas-plan.md` for the full design: data-model changes (a `user_id` on every
-existing table, adopting Alembic for migrations since `create_all()` can't retrofit columns),
-auth (email/password + Google OAuth, Jahid becomes the first/owner account with all existing
-book 1/book 2 data attached to it), plans/limits, billing (deferred), admin panel, and a list of
-open questions (per-user vs. shared AI settings, what Free/Pro actually restricts, proghive.com
-SSO or separate accounts, admin-panel scope) that need answers before any of it gets built.
+- `users` table (email/password + Google OAuth, nullable `password_hash`/`google_sub` so either
+  path alone is enough), JWT sessions (`app/auth/security.py`), Google ID-token verification
+  (`app/auth/google.py`), and `app/auth/service.py` for register/login/login-with-Google.
+- `/api/auth/register`, `/api/auth/login`, `/api/auth/google`, `/api/auth/me`,
+  `/api/auth/logout` — login/register/google set a `kdp_session` httpOnly cookie
+  (`COOKIE_SECURE=false` in `.env` for local http:// dev).
+- Every report/build/watchlist table (keyword reports, competitor/category/niche reports, plan
+  reports, pricing calculations, title/listing builds, compliance checks, launch plans, ads
+  exports, tracked books) now has a `user_id` and every corresponding route requires sign-in and
+  is scoped to the caller's own rows (`Depends(require_user)`, 404 on another account's id).
+  `AISettings` moved from one global row to one row per account, per Jahid's choice that each
+  user brings their own API key.
+- `require_key` (the `X-API-Key` header) is kept only on the shared market-data lookups
+  (autocomplete/search/product/history/block-rate) that aren't anyone's own data.
+- **Alembic is now wired up** (`backend/alembic/`), with two migrations: `8328e531982a`
+  (baseline — the full pre-Stage-6 schema, for fresh/CI databases) and `5d6bae075ea5` (adds
+  `users` + `user_id` on every table above + the `ai_settings` per-account change). Verified
+  against a simulated copy of a populated pre-Stage-6 database: `alembic stamp 8328e531982a`
+  then `alembic upgrade head` applies cleanly without touching existing rows (they land with
+  `user_id = NULL`).
+- **One-time setup step Jahid still needs to run on the real production database**, in order:
+  1. `alembic stamp 8328e531982a` (marks the existing schema as already at the baseline —
+     skips trying to re-create tables that already exist).
+  2. `alembic upgrade head` (adds the `users` table + every `user_id` column/constraint).
+  3. `python -m app.cli create-owner-account --email <you>` (creates the first "owner" account
+     and attaches every pre-existing row, which is sitting with `user_id = NULL`, to it).
+  Note: step 2 drops and recreates `ai_settings` (singleton → per-account), so **whoever had an
+  AI provider/key configured before this migration will need to re-enter it** once signed in —
+  nothing else is lost.
+
+**Not yet started:** the frontend (login/signup pages, auth context/protected routes, the
+`/admin` section inside the same Next.js app — per Jahid's choice, not a separate app), backend
+auth-specific tests (register/login/Google-login flows, per-user data isolation), and Stage 7
+(ongoing backtesting/calibration against real sales data). Free/Pro plan restrictions are still
+genuinely undecided — `plan` exists on `User` but nothing is enforced on it yet (every account is
+effectively free during beta, unchanged from before Stage 6).
 
 ## Known open items (code/product, not per-book)
 
