@@ -4,6 +4,7 @@
 // string and body, adds the X-API-Key server-side, and relays the response back — JSON or
 // text (e.g. the Ads Export CSV download) alike — with the backend's own status code.
 import "server-only";
+import { getSessionToken } from "@/lib/session";
 
 const BACKEND_URL = process.env.BACKEND_API_URL ?? "http://localhost:8000";
 const BACKEND_API_KEY = process.env.BACKEND_API_KEY ?? "";
@@ -12,9 +13,14 @@ async function proxy(request: Request, path: string[]) {
   const url = new URL(request.url);
   const target = `${BACKEND_URL}/api/${path.join("/")}${url.search}`;
 
+  const token = await getSessionToken();
   const init: RequestInit = {
     method: request.method,
-    headers: { "X-API-Key": BACKEND_API_KEY, "Content-Type": "application/json" },
+    headers: {
+      "X-API-Key": BACKEND_API_KEY,
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     cache: "no-store",
   };
   if (!["GET", "HEAD"].includes(request.method)) {

@@ -95,7 +95,7 @@ Stages 0–5 are fully built, tested, and live-verified against real Amazon data
 optional AI-assisted copy mode for Title Builder/Listing Builder was added 2026-12-23 (see the
 "AI integration" section above) — see `docs/architecture.md`.
 
-**Stage 6 (SaaS layer) — backend done, frontend not started** (2026-12-23). Scoping/plan doc:
+**Stage 6 (SaaS layer) — backend and frontend both done** (2026-12-23). Scoping/plan doc:
 `docs/stage6-saas-plan.md`. What's shipped on the backend:
 
 - `users` table (email/password + Google OAuth, nullable `password_hash`/`google_sub` so either
@@ -127,13 +127,43 @@ optional AI-assisted copy mode for Title Builder/Listing Builder was added 2026-
   Note: step 2 drops and recreates `ai_settings` (singleton → per-account), so **whoever had an
   AI provider/key configured before this migration will need to re-enter it** once signed in —
   nothing else is lost.
+- Minimal admin-panel backend: `GET/PUT /api/admin/users`, gated by `require_admin`
+  (owner/admin role only). `update_user()` refuses to demote or deactivate the last active
+  owner account, to avoid an accidental lockout.
+- `backend/tests/test_auth.py` (38 tests): register/login/Google-login flows, per-user data
+  isolation (two users never see each other's reports), backward compatibility for unscoped
+  calls, and the admin list/update/lockout-guard behavior above. 217/217 tests passing overall.
 
-**Not yet started:** the frontend (login/signup pages, auth context/protected routes, the
-`/admin` section inside the same Next.js app — per Jahid's choice, not a separate app), backend
-auth-specific tests (register/login/Google-login flows, per-user data isolation), and Stage 7
-(ongoing backtesting/calibration against real sales data). Free/Pro plan restrictions are still
-genuinely undecided — `plan` exists on `User` but nothing is enforced on it yet (every account is
-effectively free during beta, unchanged from before Stage 6).
+What's shipped on the frontend:
+
+- `/login` and `/signup` pages (email/password, plus a "Sign in with Google" button that only
+  renders when `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set — mirrors the backend's own "blank
+  `GOOGLE_CLIENT_ID` disables Google sign-in" behavior).
+- `proxy.ts` at the project root (Next.js 16 renamed `middleware.ts`/`middleware()` to
+  `proxy.ts`/`proxy()` — using the old name silently does nothing on this version) does an
+  *optimistic* redirect: no session cookie → bounce to `/login`; already signed in → bounce
+  away from `/login`/`/signup`. It only checks whether the cookie exists, no backend call.
+  The real check lives in `lib/auth.ts`'s `getCurrentUser()` (calls the backend's
+  `/api/auth/me`, `cache()`'d per request), which the `(dashboard)` layout calls on every
+  request and redirects to `/login` if the token is invalid or the account was deactivated.
+- `lib/session.ts` manages the frontend's own httpOnly `session` cookie (separate from the
+  backend's own `kdp_session` cookie, which is for direct/CLI callers only — the browser never
+  talks to the FastAPI backend directly). `lib/backend.ts` and the generic
+  `app/api/backend/[...path]` proxy both now forward `Authorization: Bearer <token>` from that
+  cookie on every call, alongside the existing `X-API-Key`.
+- Sidebar shows the signed-in user's email, a sign-out control, and (for owner/admin accounts
+  only) an "Admin" link to the new `/admin` section — a protected page inside this same
+  Next.js app (per Jahid's choice, not a separate app) listing every account with inline
+  controls to change role/plan or deactivate/reactivate.
+
+Stage 6 is feature-complete end to end (verified with a live backend + frontend smoke test:
+register → protected pages → AI settings pass-through → admin page/API access control →
+logout, all working as expected).
+
+**Not yet started:** Stage 7 (ongoing backtesting/calibration against real sales data).
+Free/Pro plan restrictions are still genuinely undecided — `plan` exists on `User` and is
+editable from the admin panel, but nothing is enforced on it yet (every account is effectively
+free during beta, unchanged from before Stage 6).
 
 ## Known open items (code/product, not per-book)
 

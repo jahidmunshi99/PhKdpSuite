@@ -579,3 +579,21 @@ export type AITestResponse = {
   ok: boolean;
   reply: string;
 };
+
+// ---------- Auth / accounts (Stage 6) ----------
+export type UserRole = "owner" | "admin" | "user";
+export type UserPlan = "free" | "pro";
+
+export type PublicUser = {
+  id: number;
+  email: string;
+  role: UserRole;
+  plan: UserPlan;
+  has_password: boolean;
+  has_google: boolean;
+};
+
+export type AdminUser = PublicUser & {
+  is_active: boolean;
+  created_at: string;
+};
