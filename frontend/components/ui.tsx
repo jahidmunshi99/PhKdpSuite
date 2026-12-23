@@ -179,3 +179,135 @@ export function SelectField<T extends string>({
     </label>
   );
 }
+
+export function RecentList<T extends { id: string; created_at: string }>({
+  items,
+  activeId,
+  onSelect,
+  render,
+}: {
+  items: T[];
+  activeId: string | null;
+  onSelect: (id: string) => void;
+  render: (item: T) => React.ReactNode;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <Panel title="Recent">
+      <div className="flex flex-col gap-1">
+        {items.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => onSelect(item.id)}
+            className="text-left px-3 py-2 rounded-lg text-sm flex justify-between items-center"
+            style={{ background: activeId === item.id ? "var(--accent-soft)" : "transparent" }}
+          >
+            {render(item)}
+          </button>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+export function StatusPill({ status }: { status: string }) {
+  const color = status === "done" ? "good" : status === "failed" ? "crit" : "warn";
+  return <Pill color={color}>{status}</Pill>;
+}
+
+export function ComplianceBlock({
+  passed,
+  violations,
+  warnings,
+}: {
+  passed: boolean;
+  violations: string[];
+  warnings: string[];
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <Pill color={passed ? "good" : "crit"}>{passed ? "PASS" : "FAIL"}</Pill>
+      </div>
+      {violations.map((v, i) => (
+        <div key={i} className="text-xs" style={{ color: "var(--crit)" }}>
+          ✕ {v}
+        </div>
+      ))}
+      {warnings.map((w, i) => (
+        <div key={i} className="text-xs text-sub">
+          · {w}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function NotesList({ notes }: { notes: string[] }) {
+  if (!notes?.length) return null;
+  return (
+    <ul className="text-xs text-sub flex flex-col gap-1.5 list-disc pl-4">
+      {notes.map((n, i) => (
+        <li key={i}>{n}</li>
+      ))}
+    </ul>
+  );
+}
+
+export function TextArea({
+  label,
+  value,
+  onChange,
+  placeholder,
+  rows = 4,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  rows?: number;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5 text-sm flex-1">
+      <span className="text-sub font-medium text-[13px]">{label}</span>
+      <textarea
+        value={value}
+        rows={rows}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        className="bg-panel border border-line rounded-lg px-3 py-2.5 text-sm text-ink outline-none focus:border-accent font-mono"
+      />
+    </label>
+  );
+}
+
+export function NumberField({
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  step,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5 text-sm">
+      <span className="text-sub font-medium text-[13px]">{label}</span>
+      <input
+        type="number"
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="bg-panel border border-line rounded-lg px-3 py-2.5 text-sm text-ink outline-none focus:border-accent w-32"
+      />
+    </label>
+  );
+}

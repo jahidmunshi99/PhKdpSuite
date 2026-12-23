@@ -9,10 +9,10 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Keyword Research", href: "/keyword-research", built: true },
-  { label: "Competitor Analyzer", href: "/competitor-analyzer", built: false },
-  { label: "Category Finder", href: "/category-finder", built: false },
-  { label: "Niche Finder", href: "/niche-finder", built: false },
-  { label: "Book Planner", href: "/book-planner", built: false },
+  { label: "Competitor Analyzer", href: "/competitor-analyzer", built: true },
+  { label: "Category Finder", href: "/category-finder", built: true },
+  { label: "Niche Finder", href: "/niche-finder", built: true },
+  { label: "Book Planner", href: "/book-planner", built: true },
   { label: "Pricing Calculator", href: "/pricing-calculator", built: false },
   { label: "Title Builder", href: "/title-builder", built: false },
   { label: "Listing Builder", href: "/listing-builder", built: false },
