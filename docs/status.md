@@ -98,6 +98,14 @@ optional AI-assisted copy mode for Title Builder/Listing Builder was added 2026-
 **Not yet started:** Stage 6 (SaaS layer — accounts, plans/limits, billing, admin panel,
 Proghive.com integration) and Stage 7 (ongoing backtesting/calibration against real sales data).
 
+**Stage 6 is now scoped** (2026-12-23, planning only, no code yet) — see
+`docs/stage6-saas-plan.md` for the full design: data-model changes (a `user_id` on every
+existing table, adopting Alembic for migrations since `create_all()` can't retrofit columns),
+auth (email/password + Google OAuth, Jahid becomes the first/owner account with all existing
+book 1/book 2 data attached to it), plans/limits, billing (deferred), admin panel, and a list of
+open questions (per-user vs. shared AI settings, what Free/Pro actually restricts, proghive.com
+SSO or separate accounts, admin-panel scope) that need answers before any of it gets built.
+
 ## Known open items (code/product, not per-book)
 
 - **BSR → daily-sales curve is provisional** (`sales = 100000 * BSR^-1.0` in
