@@ -17,9 +17,9 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Title Builder", href: "/title-builder", built: true },
   { label: "Listing Builder", href: "/listing-builder", built: true },
   { label: "Compliance Checker", href: "/compliance-checker", built: true },
-  { label: "Rank Tracker", href: "/rank-tracker", built: false },
-  { label: "Launch Planner", href: "/launch-planner", built: false },
-  { label: "Ads Export", href: "/ads-export", built: false },
+  { label: "Rank Tracker", href: "/rank-tracker", built: true },
+  { label: "Launch Planner", href: "/launch-planner", built: true },
+  { label: "Ads Export", href: "/ads-export", built: true },
 ];
 
 export const APP_VERSION = "v1.0.0";
