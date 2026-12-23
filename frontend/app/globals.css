@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/*
+  Proghive KDP Suite — "Studio Grid" design tokens.
+  Values copied directly from the approved Design canvas artifact
+  (project/Main.dc.html) — see docs/ui-ux-design.md in the repo root.
+  Light is the default; [data-theme="dark"] on <html> overrides every token.
+*/
+:root {
+  --bg: #F5F6FA;
+  --panel: #FFFFFF;
+  --line: #E3E5EE;
+  --ink: #171A2B;
+  --sub: #5B5F77;
+  --accent: #3730A3;
+  --accent-soft: #EEECFB;
+  --good: #15803D;
+  --warn: #B45309;
+  --crit: #B91C1C;
+  --good-bg: #EAF7EE;
+  --warn-bg: #FDF1E4;
+  --crit-bg: #FBEAEA;
+  --sidebar-bg: #FFFFFF;
+  --sidebar-border: #E3E5EE;
+  --track-bg: #D7D9E6;
+}
+
+[data-theme="dark"] {
+  --bg: #14161F;
+  --panel: #1C2030;
+  --line: #2A2F42;
+  --ink: #EDEFF5;
+  --sub: #9094A8;
+  --accent: #8B7FFF;
+  --accent-soft: #2A2550;
+  --good: #4ADE80;
+  --warn: #F0A857;
+  --crit: #F87171;
+  --good-bg: #17291D;
+  --warn-bg: #2E2718;
+  --crit-bg: #2E1A1A;
+  --sidebar-bg: #191C29;
+  --sidebar-border: #2A2F42;
+  --track-bg: var(--accent);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-sub: var(--sub);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-crit: var(--crit);
+  --color-good-bg: var(--good-bg);
+  --color-warn-bg: var(--warn-bg);
+  --color-crit-bg: var(--crit-bg);
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --font-display: var(--font-archivo), sans-serif;
+  --font-body: var(--font-plex-sans), sans-serif;
+  --font-mono: var(--font-plex-mono), monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+button {
+  font-family: var(--font-body);
+}

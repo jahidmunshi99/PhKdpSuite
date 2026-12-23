@@ -75,9 +75,22 @@ shape the real feature will produce.
   Finder, Book Planner, Pricing Calculator, Title Builder, Listing Builder, Compliance Checker,
   Rank Tracker, Launch Planner, Ads Export, — divider —, Settings.
 
+## Real frontend — in progress
+
+**2026-12-23: started.** Stack chosen: Next.js (App Router), to sit in one codebase with the future
+Proghive.com. Lives in `frontend/` (its own README has run instructions). Decision: build one
+screen first to validate the pattern/stack before repeating it across all 12 — **Keyword Research**
+is that first screen, fully wired to the real backend (create report, poll status, render scored
+keywords + backend keyword boxes from real API responses, matching the Studio Grid design
+token-for-token). The other 11 nav items exist and are visible but are explicit "not built yet"
+placeholders (`lib/nav.ts` → `built: false`), not fake/broken pages — same visual shell, honestly
+labeled. See `frontend/README.md` → "Adding the next screen" for the pattern to repeat.
+
 ## Not yet done
 
-- Turning this canvas mockup into the real frontend (`backend/app/static/index.html` or a proper
-  SPA) — **not started, not requested yet.** Don't start it without Jahid's explicit go-ahead.
-- No designs yet for empty/loading/error states, mobile layout, or the Settings screen's actual
-  contents.
+- The other 11 screens as real wired-up pages (Competitor Analyzer, Category Finder, Niche Finder,
+  Book Planner, Pricing Calculator, Title Builder, Listing Builder, Compliance Checker, Rank
+  Tracker, Launch Planner, Ads Export) — pending review of the Keyword Research screen first.
+- The Settings screen's actual contents (AI integration config, etc.) — still just a placeholder.
+- No designs yet for empty/loading/error states beyond what Keyword Research itself needed, or for
+  mobile layout.

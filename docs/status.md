@@ -4,12 +4,15 @@ Last updated: 2026-12-23. Read this file first when resuming work — it's the f
 picture; `docs/features.md` and `docs/architecture.md` are the stable reference, this file is the
 changing one. `docs/ui-ux-design.md` covers the frontend design decisions (style, screens, theme).
 
-## UI/UX design — done (not yet built as real frontend)
+## UI/UX — design done, real frontend in progress
 
 All 12 app screens designed in the chosen style ("Studio Grid": light, Archivo/IBM Plex, indigo
-accent), with a working dark/light toggle and a placeholder Settings nav item, as a Claude Design
-canvas artifact. See `docs/ui-ux-design.md` for the full record (screens, data sources, theme
-implementation notes). Building this into the real frontend has not been started.
+accent) as a Claude Design canvas artifact — see `docs/ui-ux-design.md`.
+
+Real frontend (`frontend/`, Next.js) started 2026-12-23: **Keyword Research** is built and wired to
+the live backend API (`frontend/app/(dashboard)/keyword-research/`). The other 11 screens are
+honest "not built yet" placeholders in the nav, pending review of this first one. Run instructions
+in `frontend/README.md`.
 
 ## Build status: all planned stages are built
 
