@@ -97,8 +97,14 @@ def login_with_google(id_token: str) -> dict:
             if user is not None:
                 user.google_sub = claims["sub"]
             else:
+                # is_active is set explicitly (not left to the column default) because the
+                # is_active check right below reads it off this same in-memory object before
+                # any flush -- the ORM-level default only applies at INSERT time, so an unset
+                # attribute would read back as None/falsy and this brand-new account would be
+                # (wrongly) treated as deactivated.
                 user = User(
                     email=claims["email"], google_sub=claims["sub"], role="user", plan="free",
+                    is_active=True,
                 )
                 s.add(user)
         if not user.is_active:
